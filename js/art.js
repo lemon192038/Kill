@@ -149,7 +149,7 @@ const SPR = new Map();const FR = 6;
 function spr(key,w,h,ox,oy,fn,sc = SS){let s = SPR.get(key);if (!s){const c = mkC(w*sc,h*sc), x = c.getContext('2d');x.scale(sc,sc);x.translate(ox,oy);fn(x);s = {c,w,h,ox,oy};SPR.set(key,s);}return s;}
 const put = (c,s,x,y) => c.drawImage(s.c,x-s.ox,y-s.oy,s.w,s.h);
 const ANIM = new Set(['miner_s','miner_m','miner_l','vacuum','crusher','furnace','alloy','synth','seller','steam','managen','tower','manafurnace','sensor','lab','analyzer','transfer','dimgate']);
-const NODIR = new Set(['relay','manarelay','battery','sensor','repair','barrier','ballista','cannon','flame','tesla','laser','core','fence','fence2','wall','wall2']);
+const NODIR = new Set(['relay','manarelay','battery','sensor','repair','barrier','ballista','cannon','flame','tesla','laser','core','fence','fence2','wall','wall2','gate','gate2']);
 function machineSpr(t,dir,f,on){const s = t === 'core' ? 3 : M[t].s;if (NODIR.has(t)) dir = 0;f = ANIM.has(t) ? Math.floor(f*FR)%FR : 0;const S = s*16;
   return spr(`m${t}${dir}${f}${on ? 1 : 0}`,S*2+30,S*2+48,S+8,S+38,c => {const q = new Model(dir,t.length*31+t.charCodeAt(0));(MODELS[t] || TURRET_BASE[t])(q,f/FR,on);q.draw(c);});}
 // 柵と防壁。mask は隣の柵・壁とつながる向き(1上 2右 4下 8左)
@@ -162,6 +162,11 @@ const WALLS = {
   wall(q,m){if (m&1) q.box(0,-10,9,12,0,13,'stone',{r:.5});q.box(0,0,15,15,0,16,'stone',{r:1});if (m&2) q.box(10,0,12,9,0,13,'stone',{r:.5});if (m&8) q.box(-10,0,12,9,0,13,'stone',{r:.5});if (m&4) q.box(0,10,9,12,0,13,'stone',{r:.5});q.box(0,0,10,10,16,2,'dark',{bolt:1,ns:1});},
   wall2(q,m){if (m&1) q.box(0,-10,14,12,0,18,'steel',{r:.5});q.box(0,0,22,20,0,20,'steel',{r:1,bolt:1});if (m&2) q.box(11,0,10,14,0,18,'steel',{r:.5});if (m&8) q.box(-11,0,10,14,0,18,'steel',{r:.5});if (m&4) q.box(0,10,14,12,0,18,'steel',{r:.5,bolt:1});q.box(0,0,14,12,20,2.4,'ochre',{ns:1});}
 };
+// 門。上下だけにつながるときは縦向き、ほかは横向き。open は扉を両側へ開いた姿
+function gateSpr(q,m,open,P){const v = (m&5) && !(m&10), b = (x,y,w,d,...r) => v ? q.box(y,x,d,w,...r) : q.box(x,y,w,d,...r);
+  for (const s of [-1,1]){b(s*13.2,0,5,6,0,P.ph,P.post,{r:.5});b(s*13.2,0,6,7,P.ph,2,P.cap,{ns:1});if (open) b(s*11,6.5,2.4,11,1.5,P.h,P.door,{ns:1});else {b(s*5.4,0,10.4,2.8,1.5,P.h,P.door,{ns:1});b(s*2.2,1.8,1.8,1.4,P.h*.5,2.4,'brass',{ns:1});}}}
+const GATE = {gate:{ph:20,h:13,post:'wood',cap:'dark',door:'wood'},gate2:{ph:24,h:18,post:'steel',cap:'ochre',door:'dark'}};
+for (const k in GATE){WALLS[k] = (q,m) => gateSpr(q,m,false,GATE[k]);WALLS[k+'_o'] = (q,m) => gateSpr(q,m,true,GATE[k]);}
 function wallSpr(mask,dmg,t = 'wall'){return spr(`w${t}${mask}_${dmg}`,48,60,22,40,c => {const q = new Model(0,7+mask);WALLS[t](q,mask);q.draw(c);if (dmg){c.strokeStyle = '#26231e';c.lineWidth = 1;c.beginPath();c.moveTo(-4,-14);c.lineTo(0,-8);c.lineTo(-2,-2);c.lineTo(3,5);c.moveTo(0,-8);c.lineTo(5,-6);c.stroke();}});}
 /* ---------- 搬送路 ---------- */
 const EDGE = [[0,-16],[16,0],[0,16],[-16,0]];

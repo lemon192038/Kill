@@ -80,6 +80,7 @@ function genArea(ai, seed){
   return a;
 }
 // 歩行可否。w=true は設備も障害物とみなす
+const gateAt = (a,x,y) => {const e = inb(x,y) && a.ent[idx(x,y)];return !!(e && !e.belt && e.d.gate);};
 function solidAt(a,x,y,ghost){
   if (!inb(x,y)) return true;const i = idx(x,y);
   if (a.obj[i]) return true;
@@ -88,7 +89,7 @@ function solidAt(a,x,y,ghost){
   const e = a.ent[i];return !!e && !e.belt && !(e.hp <= 0 && e.d.kind === 'wall');
 }
 function moveBody(a,o,dx,dy,r){
-  const hit = (x,y) => {for (let Y = Math.floor(y-r); Y <= Math.floor(y+r); Y++) for (let X = Math.floor(x-r); X <= Math.floor(x+r); X++) if (solidAt(a,X,Y)) return true;return false;};
+  const hit = (x,y) => {for (let Y = Math.floor(y-r); Y <= Math.floor(y+r); Y++) for (let X = Math.floor(x-r); X <= Math.floor(x+r); X++) if (solidAt(a,X,Y) && !(o === G.pl && gateAt(a,X,Y))) return true;return false;}; // 門はプレイヤーだけ通れる
   if (hit(o.x,o.y)){ // 埋まった場合は最寄りの空きへ
     for (let d = 1; d < 9; d++) for (let k = 0; k < 16; k++){const x = o.x+Math.cos(k*.3927)*d*.5, y = o.y+Math.sin(k*.3927)*d*.5;if (!hit(x,y)){o.x = x;o.y = y;return true;}}
   }

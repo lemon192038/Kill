@@ -63,6 +63,15 @@ const total = (a,id) => {let n = 0;for (const m of [...a.ms,...a.belts]) n += nO
  r = T('thorn',HUNT_Q,0,'wall');ok('W-5','遠距離の魔物の弾を壁が防ぐ',r.first==='wall',r);}
 {const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.pl.x = 30.5;G.pl.y = 30.5;inp.mx = 1;for (let i = 0; i < 60; i++) plUpdate(.03);const x1 = G.pl.x;hurtEnt(a,a.ent[idx(31,30)],1e5);for (let i = 0; i < 60; i++) plUpdate(.03);inp.mx = 0;ok('W-6','プレイヤーも通れず、壊れると通れる',x1<31&&G.pl.x>32,[x1,G.pl.x]);
  fields(a);G.pl.x = 40.5;const P0 = P(a,'storage_s',60,60,0);for (let i = 0; i < 6; i++) for (const [x,y] of [[58+i,58],[58+i,63],[58,58+i],[63,58+i]]) if (!a.ent[idx(x,y)]) P(a,'wall',x,y);fields(a);ok('W-7','全部囲っても襲撃は起きる',!!startRaid(a));}
+// ---- 門
+{const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.money = 1000;const w = build(a,'gate',31,30,0), g = a.ent[idx(31,30)];
+ ok('G-1','柵の上に置くと門に差し替わる',!w&&g.t==='gate'&&G.money===1000-80+15&&a.ms.filter(m => m.x===31&&m.y===30).length===1&&!!canPlace(a,'fence',31,30,0)&&!!canPlace(a,'gate',31,30,0),[w,G.money]);
+ ok('G-2','移動では差し替えない',!!moveEnt(a,g,29,29,0)&&a.ent[idx(29,29)].t==='fence');
+ const walk = (dx,n) => {inp.mx = dx;for (let i = 0; i < n; i++) plUpdate(.03);inp.mx = 0;};G.pl.x = 30.5;G.pl.y = 30.5;walk(1,60);const x1 = G.pl.x;walk(-1,60);ok('G-3','プレイヤーは門を出入りできる',x1>32&&G.pl.x<31,[x1,G.pl.x]);
+ const e = mkMob('slime_b',33.5,30.5,{});for (let i = 0; i < 200; i++) moveBody(a,e,-.03,0,.35);ok('G-4','魔物は門を通れない',e.x>32,e.x);
+ loadData(JSON.parse(JSON.stringify(saveData())));ok('G-5','保存しても門が残る',cur().ent[idx(31,30)].t==='gate');}
+{const a = arena();G.q = HUNT_Q;a.mobs = [];G.pl.x = 30.5;G.pl.y = 30.5;for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[29,31],[30,31],[31,31]]) P(a,'wall2',x,y);P(a,'gate',31,30);const e = mkMob('slime_b',36,30.5,{});e.seen = 1;e.hp = 1e6;e.atk *= 6;a.mobs.push(e);const g = a.ent[idx(31,30)];let inside = 0, hit = 0;
+ for (let i = 0; i < 1200; i++){a.spT = 1e9;G.pl.hp = G.pl.mhp;tickSim(.05);if (g.hp < g.mhp) hit = 1;if (g.hp > 0 && e.x < 32) inside = 1;}ok('G-6','囲いの中を狙う魔物は門を壊すまで入れない',hit&&!inside&&g.hp<=0,[hit,inside,g.hp]);}
 for (let s=1;s<=12;s++){newGame(s*977);for (const a of G.areas){flowField(a,[idx(BASE.x,BASE.y+3)],fPl);const r = [...a.chests.map(c=>[c.x,c.y,'chest']),[a.altar.x,a.altar.y,'altar']].filter(([x,y])=>fPl[idx(Math.floor(x),Math.floor(y))]===65535);const nv = AREAS[a.i].veins.filter(v=>!a.vt.includes(v));if (r.length||nv.length) ok('gen','seed'+s+' area'+a.i,false,[r,nv]);}}
 {newGame(5);for (let i=0;i<20*60*4;i++) {inp.atk = true;plUpdate(.05);tickSim(.05);}for (let i = 0; i < 3; i++){G.cur = i;G.unl = 3;const a = cur();G.pl.x = a.altar.x;G.pl.y = a.altar.y+4;summonBoss(a);for (let k = 0; k < 1200; k++){G.pl.hp = 9999;G.pl.dead = 0;plUpdate(.05);tickSim(.05);}}ok('soak','戦闘・ボス戦を連続実行',isFinite(G.pl.x));}
 `;

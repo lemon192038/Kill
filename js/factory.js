@@ -54,6 +54,9 @@ const upCost = m => Math.round(m.d.p * .7 * m.lv);
 /* ---------- 建築 ---------- */
 function rot(px,py,dir){return dir === 0 ? [px,py] : dir === 1 ? [-py,px] : dir === 2 ? [-px,-py] : [py,-px];}
 function outCell(m){const s = m.d.s, c = s/2, off = s === 2 ? -.5 : 0, [x,y] = rot(off, -c - .5, m.dir);return [Math.floor(m.x+c+x), Math.floor(m.y+c+y)];}
+// 差し替え: 搬送路どうし、または柵・壁の上に門。refOf は差し替える旧設備の返金額
+const swaps = (d,e) => !!(d.gate && e && !e.belt && e.d.kind === 'wall' && !e.d.gate);
+const refOf = (d,e) => !e ? 0 : e.belt ? e.d.p : swaps(d,e) ? Math.round(e.d.p*.75) : 0;
 function canPlace(a,t,x,y,dir,ignore){
   const d = M[t], s = d.s;let vein = 0;
   if (!unlocked(t)) return `研究「${RESEARCH[d.res].n}」が必要`;
@@ -64,9 +67,9 @@ function canPlace(a,t,x,y,dir,ignore){
     if ((tr === T_WATER || tr === T_LAVA) && !a.fnd[i]) return tr === T_WATER ? '水場には水上基礎が必要' : '溶岩には耐熱基礎が必要';
     if (tr === T_FLOOR) return '遺跡の床には設置できない';
     if (tr === T_ROCK && !ROCK_OK[d.kind]) return '岩場では整地が必要。撤去モードで整地できる';
-    const e = a.ent[i];if (e && e !== ignore && !(BELTISH[d.kind] && e.belt)) return e.core ? '拠点施設と重なっている' : `${e.d.n}と重なっている`;
+    const e = a.ent[i];if (e && e !== ignore && !(BELTISH[d.kind] && e.belt) && !(!ignore && swaps(d,e))) return e.core ? '拠点施設と重なっている' : `${e.d.n}と重なっている`;
     if (a.vt[i] && a.va[i] > 0){if (d.kind === 'mine'){if (VEIN_TIER[a.vt[i]] <= d.tier) vein++;else if (!vein) vein = -1;}else if (!BELTISH[d.kind]) return '鉱脈の上には採掘機と搬送路だけ置ける';}
-    if (a.i === G.cur && !BELTISH[d.kind] && Math.abs(G.pl.x-X-.5) < .75 && Math.abs(G.pl.y-Y-.5) < .75) return '自分が立っている場所には置けない';
+    if (a.i === G.cur && !BELTISH[d.kind] && !d.gate && Math.abs(G.pl.x-X-.5) < .75 && Math.abs(G.pl.y-Y-.5) < .75) return '自分が立っている場所には置けない';
     for (const c of a.chests) if (Math.floor(c.x) === X && Math.floor(c.y) === Y) return '宝箱がある';
   }
   if (d.kind === 'wall' && a.i === G.cur && a.mobs.some(e => e.hp > 0 && Math.abs(e.x-x-.5) < .5+e.r*.7 && Math.abs(e.y-y-.5) < .5+e.r*.7)) return '魔物がいる場所には置けない';
@@ -101,11 +104,12 @@ function build(a,t,x,y,dir,free){
   const d = M[t], why = canPlace(a,t,x,y,dir);if (why) return why;
   const old = a.ent[idx(x,y)];
   if (old && old.belt && old.t === t && old.dir === dir) return 'すでに同じ搬送路がある';
-  const ref = old && old.belt ? old.d.p : 0;
+  const ref = refOf(d,old);
   if (!free){if (G.money + ref < d.p) return `資金が${fmt(d.p-ref-G.money)}足りない`;const l = lackOf(d.mat);if (l) return l;pay(d.p-ref);consume(d.mat);}
   if (d.kind === 'found'){a.fnd[idx(x,y)] = d.on === 3 ? 1 : 2;a.repaint && a.repaint(x,y);return null;}
   const m = mkEnt(t,x,y,dir);
   if (old && old.belt){m.items = old.items.slice(0,d.cap);for (const it of old.items.slice(d.cap)) dropAt(a,it.id,1,x+.5,y+.5);if (d.kind !== 'belt') for (const it of m.items){it.out = -1;if (d.kind === 'cross') it.out = (it.from+2)%4;}else for (const it of m.items){it.out = dir;if (it.from === dir) it.from = (dir+2)%4;}detach(a,old);}
+  else if (swaps(d,old)) detach(a,old);
   attach(a,m);return null;
 }
 function contents(m){const o = {};const add = s => {for (const k in s) o[k] = (o[k] || 0) + s[k];};if (m.belt) for (const i of m.items) o[i.id] = (o[i.id] || 0) + 1;else {add(m.inp);add(m.out);if (m.busy) add(RECIPES[m.busy].i);}return o;}
