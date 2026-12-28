@@ -1,6 +1,6 @@
 # 進捗
 公開先: https://claude.ai/artifact/NtUkRMMWVpXCoEydgfABhS (slug b13ff1df-eeea-437e-940f-df092c5465b9。初期状態は所有者のみ閲覧可)
-GitHub Pages: https://lemon192038.github.io/Kill/ (Settings → Pages で `claude/wizardly-cray-4qm6og` / root を選ぶと公開される。Pages は有効化済み。初回の公開処理を確認中)
+GitHub Pages: https://lemon192038.github.io/Kill/ (`claude/wizardly-cray-4qm6og` へのプッシュで自動更新。新規開始・保存・再開を公開URLで確認済み)
 ## 実装済み・確認済み
 - 仕様書の受け入れテスト 26件合格(`node tests/sim.test.js`)
 - Chromium での通し操作: 新規開始、採掘機・搬送路の設置、採掘→搬送→保管、売却、研究、戦闘、ボス、3エリア移動、保存と再開、保存コード復元
@@ -13,6 +13,6 @@ GitHub Pages: https://lemon192038.github.io/Kill/ (Settings → Pages で `claud
 ## 未検証
 - 実機 iPad Safari での操作性・FPS・長時間の安定性、効果音の聞こえ方
 - 中盤以降を最初から通しで遊んだときの難易度と経済バランス
-- 公開先の枠内での localStorage 保存(ローカルでは確認済み)
+- claude.ai の枠内での localStorage 保存(ローカルでは確認済み)
 ## 次
 1. 実機 iPad での確認と調整 2. 品質 3. 中盤以降のバランス
