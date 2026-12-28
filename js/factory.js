@@ -196,7 +196,7 @@ function stepBelts(a,dt){
   for (const c of a.belts){
     const its = c.items;if (!its.length){c.blk = 0;continue;}
     c.run = c.hp > 0 && c.pow;if (!c.run){for (const i of its) i.v = 0;continue;}
-    const sp = c.d.sp*BELT_BASE, gap = 1/c.d.cap, k = c.d.kind, last = [9,9,9,9];
+    const sp = c.d.sp*BELT_BASE, gap = 1/c.d.cap, k = c.d.kind, last = [9,9,9,9], hold = its[0].p >= 1; // hold: 前回も先へ渡せず端で待っている
     for (let i = 0; i < its.length; i++){
       const it = its[i], ln = k === 'cross' ? it.from : 0;
       if (it.out < 0 && it.p >= .5 - 1e-6 && i === 0) it.out = chooseOut(c,it);
@@ -204,7 +204,7 @@ function stepBelts(a,dt){
       lim = Math.min(lim,last[ln]-gap);
       const np = Math.max(it.p,Math.min(it.p + sp*dt,lim));it.v = (np-it.p)/dt;it.p = np;last[ln] = np > 1 ? 1 : np;
     }
-    c.blk = its[0].v < sp*.2 ? c.blk + dt : 0;
+    c.blk = hold || its[0].v < sp*.2 ? c.blk + dt : 0;
   }
   // 受け取り側が順番に引き取る(合流の公平性・逆流防止)
   for (const c of a.belts){
@@ -226,6 +226,13 @@ function findTurn(a,m){if (m.belt || m.core || !m.d.out || m.d.kind === 'store' 
   return -1;}
 // 搬送路の終点が荷物を渡せない相手に当たっているとき、その相手を返す
 function deadEnd(a,c){if (!c.belt || c.d.kind !== 'belt' || c.tg[c.dir]) return null;const X = c.x+DX[c.dir], Y = c.y+DY[c.dir], e = inb(X,Y) ? a.ent[idx(X,Y)] : null;return e && !e.belt ? e : null;}
+// 搬送路・分岐などで資源が止まっている原因が「先がない・向きが逆・行き先が満杯」なら返す
+function jam(a,c){
+  if (!c.belt || c.hp <= 0 || !c.pow || c.blk < 2 || !c.items[0]) return null;const it = c.items[0], o = it.out < 0 ? c.dir : it.out, X = c.x+DX[o], Y = c.y+DY[o], e = inb(X,Y) ? a.ent[idx(X,Y)] : null, D = ['上','右','下','左'][o];
+  if (!e) return {k:'open',s:`${c.d.n}の出口(${D})の先に何もないので、資源が止まっている。先に搬送路をつなぐか、倉庫か売却装置を置こう。`};
+  if (e.belt && !c.tg[o]) return {k:'rev',s:`${c.d.n}の出口(${D})の先にある${e.d.n}の向きが合わず、資源が止まっている。流したい方向へなぞって引き直そう。`};
+  if (e.d.kind === 'store' && c.tg[o] && e.hp > 0 && sum(e.out) >= e.cap) return {k:'full',m:e,s:`${e.d.n}が満杯で、搬送路が止まっている。${e.d.n}を押して取り出すか、隣に売却装置を置いて自動で売ろう。`};
+  return null;}
 function outWhy(m){return m.outBelt || m.tgt ? '搬出先が満杯で送り出せない。' : findTurn(cur(),m) >= 0 ? '矢印の向きが搬送路に合っていない。「搬送路に向ける」で直せる。' : '矢印の先に搬送路や設備がつながっていない。';}
 function beltWhy(c){
   if (c.hp <= 0) return ['故障','壊れている。修理が必要。'];

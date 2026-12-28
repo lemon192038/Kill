@@ -254,6 +254,7 @@ const bagHas = id => nOf(G.inv,id), fmtN = n => Math.ceil(n).toLocaleString('ja-
 function fixHint(a){
   for (const m of a.ms) if (m.hp > 0 && findTurn(a,m) >= 0) return {s:`${m.d.n}の矢印が搬送路のほうを向いていない。${m.d.n}を押して「搬送路に向ける」を押そう。`,xy:[m.x+m.d.s/2,m.y+m.d.s/2],n:m.d.n};
   for (const c of a.belts){const e = deadEnd(a,c);if (e) return {s:e.core ? '拠点は搬送路の荷物を受け取れない。搬送路の終点を少し消し、そこに小型倉庫か売却装置を置こう。' : e.d.ins || e.d.kind === 'store' ? `${e.d.n}のこの面からは荷物が入らない。${e.d.n}を押して「回転」し、矢印を搬送路と別の向きにしよう。` : `${e.d.n}は搬送路の荷物を受け取れない。搬送路の行き先を変えよう。`,xy:[c.x+.5,c.y+.5],n:'搬送路の終点'};}
+  for (const c of a.belts){const j = jam(a,c);if (j) return {s:j.s,xy:j.m ? [j.m.x+j.m.d.s/2,j.m.y+j.m.d.s/2] : [c.x+.5,c.y+.5],n:j.m ? j.m.d.n : '止まっている場所'};}
   return null;}
 function questHint(touch){const q = QUESTS[G.q], a = cur(), p = G.pl, x = fixHint(a);if (!q && !x) return null;const h = x || q.h(G,touch);let at = x ? x.xy : null;
   if (h.at === 'base') at = [BASE.x,BASE.y];else if (h.at === 'altar') at = [a.altar.x+.5,a.altar.y+.5];else if (h.at) at = nearVein(a,h.at);

@@ -70,6 +70,10 @@ const total = (a,id) => {let n = 0;for (const m of [...a.ms,...a.belts]) n += nO
  ok('D-2','近くでだけ、容量と所持枠の範囲で出し入れできる',far===0&&n1===210&&over===0&&got===bagCap()-20&&m.out.blue===5000-got&&bagN()===bagCap(),[far,n1,over,got]);
  line(a,17,23,3,1);const s = a.ent[idx(17,23)];pushItem(s,'blue',3,0);line(a,28,23,3,1);const b4 = m.out.blue;run(8);ok('D-3','搬送路では出し入れできない',m.out.blue===b4&&a.belts.reduce((n,c) => n+c.items.length,0)===1);
  G.inv = {};m.out = {iron:500};ok('D-4','中の資源は建築に自動で使われない',!!lackOf({iron:1}));loadData(JSON.parse(JSON.stringify(saveData())));const q = cur().ent[idx(24,24)];ok('D-5','保存しても中身が残る',q.t==='depot'&&q.out.iron===500&&q.cap===100000);}
+// ---- 詰まりの案内
+{const a = arena();power(a,16,20);line(a,20,20,3,1);const g = P(a,'merger',23,20,1);for (let i = 0; i < 3; i++){pushItem(a.ent[idx(20,20)],'blue',3,0);run(2);}run(5);const j = jam(a,g);
+ ok('J-1','出口に何もない合流機を知らせる',j&&j.k==='open'&&fixHint(a).s===j.s,j);const s = P(a,'storage_s',24,20,0);run(4);ok('J-2','つなぐと流れて案内が消える',!jam(a,g)&&!fixHint(a)&&s.out.blue===3,s.out);
+ s.out.blue = s.cap;pushItem(a.ent[idx(20,20)],'blue',3,0);run(8);const f = jam(a,g);ok('J-3','満杯の倉庫を知らせる',f&&f.k==='full'&&f.m===s,f&&f.k);s.out = {};run(4);ok('J-4','取り出すと再び流れる',!jam(a,g)&&s.out.blue===1);}
 // ---- 門
 {const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.money = 1000;const w = build(a,'gate',31,30,0), g = a.ent[idx(31,30)];
  ok('G-1','柵の上に置くと門に差し替わる',!w&&g.t==='gate'&&G.money===1000-80+15&&a.ms.filter(m => m.x===31&&m.y===30).length===1&&!!canPlace(a,'fence',31,30,0)&&!!canPlace(a,'gate',31,30,0),[w,G.money]);

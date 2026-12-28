@@ -81,6 +81,8 @@ function readInput(){let x = (keys.KeyD || keys.ArrowRight ? 1 : 0)-(keys.KeyA |
   keys.tdig = 0;if (touch){inp.atk = !!keys.tatk;let b = null, bd = Math.max(5,WEAPONS[p.w].r*1.2);for (const e of cur().mobs) if (e.hp > 0){const d = dist(e.x,e.y,p.x,p.y);if (d < bd){bd = d;b = e;}}if (b && (inp.atk || p.atk)){inp.ax = b.x-p.x;inp.ay = b.y-p.y;}else {if (Math.hypot(x,y) > .2){inp.ax = x;inp.ay = y;}if (!b && inp.atk && ui.act && ui.act.k === 'dig'){inp.atk = false;keys.tdig = 1;}}}
   else {const [wx,wy] = wld(mouse.x,mouse.y);inp.ax = wx-p.x;inp.ay = wy-(p.y-.3);}}
 /* ---------- ループ ---------- */
+// iPad の Safari で地図の canvas が消えて何も描けなくなったとき(透明になっていたら)、作り直す
+function mapGuard(){const o = $('map');if (o.getContext('2d',{willReadFrequently:true}).getImageData(2,2,1,1).data[3]) return;const n = o.cloneNode();o.replaceWith(n);mapBase = mkC(N,N);paintMap();drawMap(n,false);}
 let last = 0, acc = 0, hudT = 0, slow = 0;const STEP = .05;
 function frame(now){
   requestAnimationFrame(frame);let dt = Math.min(.1,(now-last)/1000 || 0);last = now;const tm = now/1000, paused = !$('modal').hidden && playing;
@@ -93,7 +95,7 @@ function frame(now){
   // カメラ
   const p = G.pl, f = playing ? cam.free : {x:48.5+Math.sin(tm*.12)*3.2,y:44.6+Math.cos(tm*.1)*1.2};cam.z = lerp(cam.z,playing ? cam.tz : clamp(VW/760,1.15,1.95),1-Math.exp(-dt*10));let tx = f ? f.x : p.x, ty = f ? f.y : p.y-.3;if (playing && ui.panel && VW > 900 && !f) tx += 210/TILE/cam.z*.6;const hw = VW/2/TILE/cam.z, hh = VH/2/TILE/cam.z;tx = hw*2 > N ? N/2 : clamp(tx,hw-2,N-hw+2);ty = hh*2 > N ? N/2 : clamp(ty,hh-2,N-hh+2);const k = f && f.hard ? 1 : 1-Math.exp(-dt*(f ? 7 : 9));cam.x = lerp(cam.x,tx,k);cam.y = lerp(cam.y,ty,k);if (f && f.hard){cam.free.x = cam.x;cam.free.y = cam.y;}
   render(paused ? 1 : clamp(acc/STEP,0,1),paused ? 0 : dt,tm);
-  hudT += dt;if (playing && hudT > .08){hud(hudT);hudT = 0;mapT++;if (mapT%4 === 0){if (mapT%12 === 0) paintMap();drawMap($('map'),false);}if (mapT%4 === 1) drawPanel();if (ui.tool) toolBar();}
+  hudT += dt;if (playing && hudT > .08){hud(hudT);hudT = 0;mapT++;if (mapT%4 === 0){if (mapT%12 === 0) paintMap();drawMap($('map'),false);mapGuard();}if (mapT%4 === 1) drawPanel();if (ui.tool) toolBar();}
   // 端末が重いときは自動で品質を下げる
   if (playing && dt > .045) slow += dt;else slow = Math.max(0,slow-dt*.5);if (slow > 5 && CFG.quality > 0){CFG.quality--;slow = 0;applyCfg();note('動作を軽くするため描画品質を下げた');}
 }
