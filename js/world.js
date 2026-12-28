@@ -85,7 +85,7 @@ function solidAt(a,x,y,ghost){
   if (a.obj[i]) return true;
   const t = a.ter[i];if ((t === T_WATER || t === T_LAVA) && !a.fnd[i]) return true;
   if (ghost) return false;
-  const e = a.ent[i];return !!e && !e.belt && !(e.hp <= 0 && e.t === 'wall');
+  const e = a.ent[i];return !!e && !e.belt && !(e.hp <= 0 && e.d.kind === 'wall');
 }
 function moveBody(a,o,dx,dy,r){
   const hit = (x,y) => {for (let Y = Math.floor(y-r); Y <= Math.floor(y+r); Y++) for (let X = Math.floor(x-r); X <= Math.floor(x+r); X++) if (solidAt(a,X,Y)) return true;return false;};
@@ -98,12 +98,13 @@ function moveBody(a,o,dx,dy,r){
   return b;
 }
 function losClear(a,x0,y0,x1,y1){const d = dist(x0,y0,x1,y1), n = Math.ceil(d*3);for (let k = 1; k < n; k++){const x = Math.floor(lerp(x0,x1,k/n)), y = Math.floor(lerp(y0,y1,k/n));if (inb(x,y)){const o = a.obj[idx(x,y)];if (o === O_WALL || o === O_CLIFF) return false;}}return true;}
-// 目標群からの幅優先距離場
-function flowField(a,starts,out,intoMachines){
+const wallAt = (a,x,y) => {if (!inb(x,y)) return null;const e = a.ent[idx(x,y)];return e && !e.belt && e.hp > 0 && e.d.kind === 'wall' ? e : null;};
+// 目標群からの幅優先距離場。thru=true は柵・壁を通れるものとして数える(壊して進む経路)
+function flowField(a,starts,out,thru){
   out.fill(65535);const q = new Int32Array(NN);let h = 0, t = 0;
   for (const i of starts){if (out[i] !== 0){out[i] = 0;q[t++] = i;}}
   while (h < t){const i = q[h++], x = i % N, y = (i / N) | 0, v = out[i] + 1;
-    for (let d = 0; d < 4; d++){const X = x+DX[d], Y = y+DY[d];if (!inb(X,Y)) continue;const j = idx(X,Y);if (out[j] <= v || solidAt(a,X,Y)) continue;out[j] = v;q[t++] = j;}}
+    for (let d = 0; d < 4; d++){const X = x+DX[d], Y = y+DY[d];if (!inb(X,Y)) continue;const j = idx(X,Y);if (out[j] <= v || (solidAt(a,X,Y) && !(thru && wallAt(a,X,Y)))) continue;out[j] = v;q[t++] = j;}}
 }
 function flowDir(f,x,y){const cx = Math.floor(x), cy = Math.floor(y);let b = inb(cx,cy) ? f[idx(cx,cy)] : 65535, bx = 0, by = 0;
   if (b === 0) return null;

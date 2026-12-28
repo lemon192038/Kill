@@ -50,7 +50,7 @@ cv.addEventListener('pointerdown',e => {audioOn();if (!playing) return;if (docum
   if (ptr.size === 2){const [p,q] = [...ptr.values()];pinch = {d:Math.hypot(p.x-q.x,p.y-q.y),z:cam.tz,mx:(p.x+q.x)/2,my:(p.y+q.y)/2};ui.path = ui.ops = null;inp.atk = false;pan = null;return;}
   if (e.button === 2 || e.button === 1){pan = {x:e.clientX,y:e.clientY,id:e.pointerId,mv:0};return;}
   const [wx,wy] = cellOf(e), t = ui.tool;updGhost(e);
-  if (t){if (t.k === 'place' && M[t.t].kind === 'belt'){ui.path = [[Math.floor(wx),Math.floor(wy)]];planPath();}else if (!touch) toolClick(wx,wy);toolBar();return;}
+  if (t){if (t.k === 'place' && ['belt','wall'].includes(M[t.t].kind)){ui.path = [[Math.floor(wx),Math.floor(wy)]];planPath();}else if (!touch) toolClick(wx,wy);toolBar();return;}
   mouse.x = e.clientX;mouse.y = e.clientY;const m = entAt(wx,wy), foe = cur().mobs.some(q => dist(q.x,q.y-q.r*.5,wx,wy) < q.r+.5);
   if (!touch){if (m && !foe && !m.core){ui.sel = m;openPanel('machine',1);}else if (m && m.core && !foe) openPanel('bag',1);else if (!foe && !foeNear(5) && veinAt(wx,wy) >= 0 && tapVein(wx,wy)){}else {inp.atk = true;if (ui.panel === 'machine') closePanel();}}
 });

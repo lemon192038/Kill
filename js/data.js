@@ -57,6 +57,15 @@ const ITEMS = {
 const STONES = ['blue','green','red','ice','purple','gold'];
 const FUEL = {coal:20,coal_powder:16,wood:8};
 const MFUEL = {blue:8,green:12,red:26,purple:70};
+/* ---------- 品質 ----------
+   上質・極上は「元のID+1」「元のID+2」という別アイテムとして流れる。
+   列挙されない形で ITEMS に登録するので、図鑑などの一覧には元の資源だけが出る。 */
+const QUAL = [{n:'並',p:1,fuel:1},{n:'上質',p:1.5,fuel:1.25},{n:'極上',p:2.5,fuel:1.6}];
+const QTAGS = ['魔石','鉱石','燃料','粉末','精製品','部品','金属','魔物素材'];
+for (const id of Object.keys(ITEMS)) if (QTAGS.includes(ITEMS[id].tag)) for (const q of [1,2]) Object.defineProperty(ITEMS,id+'+'+q,{enumerable:false,value:{...ITEMS[id],n:QUAL[q].n+'の'+ITEMS[id].n,p:Math.round(ITEMS[id].p*QUAL[q].p*10)/10,base:id,q}});
+const baseOf = id => ITEMS[id] && ITEMS[id].base || id, qOf = id => ITEMS[id] && ITEMS[id].q || 0;
+const qid = (id,q) => q > 0 && ITEMS[id+'+'+q] ? id+'+'+q : id;
+const ALL_IDS = Object.keys(ITEMS).flatMap(k => ITEMS[k+'+1'] ? [k,k+'+1',k+'+2'] : [k]);
 const ANALYZE = {gel:1,fang:2,shell:3,mcore:12,relic:50};
 
 /* ---------- レシピ 33種 ---------- */
@@ -136,7 +145,10 @@ const M = {
   tesla:{n:'雷撃装置',cat:'war',kind:'turret',s:2,p:9000,mat:{bronze:6,wire:10},e:35,hp:500,range:6.5,dmg:38,cd:1.2,chain:4,pr:0,slots:2,shot:'arc',el:'bolt',res:'c4',d:'最大5体へ連鎖する電撃。'},
   laser:{n:'魔導レーザー',cat:'war',kind:'turret',s:2,p:24000,mat:{magisteel:6,lens:4},e:50,mn:10,hp:600,range:11,dmg:130,cd:2,pr:0,slots:3,shot:'laser',res:'c8',d:'直線を貫通する。射線が必要。'},
   golem:{n:'自律ゴーレム',cat:'war',kind:'golem',s:2,p:12000,mat:{steel:10,mcore:3},e:25,hp:600,range:12,dmg:45,cd:1,pr:0,slots:2,res:'c7',d:'基地からゴーレムが出撃し、敵を追跡して戦う。'},
-  wall:{n:'防壁',cat:'war',kind:'wall',s:1,p:60,mat:{},hp:800,pr:0,d:'敵の進路をふさぐ壁。'},
+  fence:{n:'木の柵',cat:'war',kind:'wall',low:1,s:1,p:20,mat:{},hp:250,pr:0,d:'人も魔物も通れない柵。弾は通り抜ける。安いが壊れやすい。'},
+  fence2:{n:'鉄の柵',cat:'war',kind:'wall',low:1,s:1,p:90,mat:{iron:1},hp:1100,pr:0,res:'k1',d:'人も魔物も通れない丈夫な柵。弾は通り抜ける。'},
+  wall:{n:'防壁',cat:'war',kind:'wall',s:1,p:60,mat:{},hp:800,pr:0,d:'人も魔物も通れない石の壁。敵の弾も防ぐ。'},
+  wall2:{n:'鋼の防壁',cat:'war',kind:'wall',s:1,p:400,mat:{steel:1},hp:4000,pr:0,res:'k5',d:'人も魔物も通れない分厚い壁。敵の弾も防ぐ。'},
   barrier:{n:'バリア発生器',cat:'war',kind:'barrier',s:2,p:8000,mat:{steel:5,green_ess:3},e:20,mn:3,hp:400,range:5.5,shield:900,pr:0,slots:2,res:'c6',d:'範囲内の設備が受ける損傷を肩代わりする。'},
   repair:{n:'修理装置',cat:'war',kind:'repair',s:1,p:2500,mat:{iron:10},e:8,hp:250,cap:10,range:6,ins:[1,2,3,0],pr:0,slots:2,res:'c2',d:'鉄インゴットを使って範囲内の設備を直す。'},
   sensor:{n:'感知装置',cat:'war',kind:'sensor',s:1,p:700,e:3,hp:150,range:8,pr:0,res:'c2',d:'範囲内の砲台の射程を20%延ばし、襲撃を早く知らせる。'},
@@ -161,6 +173,7 @@ const PARTS = {
   cap:{n:'拡張容器',d:'内部容量 +100%',p:1000,mat:{iron:8},cat:['mine','proc','store','sell','gen','mgen','drone','vacuum','analyze','transfer']},
   dura:{n:'補強装甲',d:'最大耐久 +60%',p:900,mat:{iron:10},cat:['mine','proc','store','sell','gen','mgen','turret','golem','lab','analyze','transfer','barrier','repair','drone','vacuum']},
   range:{n:'延長照準器',d:'射程・作業範囲 +20%',p:2200,mat:{glass:3},cat:['turret','golem','drone','vacuum','repair','barrier']},
+  fine:{n:'精密機構',d:'上質・極上ができる確率 +20%',p:2500,mat:{gear:3},cat:['mine','proc']},
   splash:{n:'炸裂機構',d:'攻撃が範囲攻撃になる',p:4000,mat:{heat_core:1},cat:['turret']}
 };
 
@@ -277,6 +290,7 @@ const VEIN_TIER = {blue:1,green:1,iron_ore:1,copper_ore:1,coal:1,stone:1,ice:2,r
 const VEIN_AMT = {blue:700,green:500,iron_ore:900,copper_ore:900,coal:900,stone:900,ice:600,red:600,purple:350,mithril_ore:500,gold:160};
 
 /* ---------- 特殊イベント 5種 ---------- */
+const HUNT_Q = 9; // この目標まで進むと、野生の魔物も設備を狙い始める
 const EVENTS = {
   raid:{n:'魔物の襲撃',t:75,d:'魔物の群れが設備を狙っている。'},
   meteor:{n:'流星魔石',t:180,d:'近くに隕石が落ち、希少な鉱脈が現れた。'},
@@ -316,7 +330,7 @@ const QUESTS = [
    h:()=>!unlocked('seller')?{s:'先に「研究」→「経営技術」→「自動売却」を終える。青魔石10個が必要。',at:'blue'}:{s:'「建築」→「保管・売却」の売却装置を搬送路の終点に置き、電力をつなぐ。届いた資源が自動で売れる。'},
    c:g=>[Math.floor(g.st.autoSold),400],r:{g:1500,rp:15}},
   {n:'拠点を守る',d:'自動弩砲を2基置く。',
-   h:()=>({s:'「建築」→「防衛」から自動弩砲を選び、工場の外側に置く。動かすには電力が必要。'}),
+   h:()=>({s:'「建築」→「防衛」から自動弩砲を選び、工場の外側に置く。動かすには電力が必要。魔物は設備を狙うので、柵や防壁をなぞって置き、囲うと時間を稼げる。'}),
    c:g=>[cnt('ballista'),2],r:{g:1200,i:{potion:3}}},
   {n:'鉄を鍛える',d:'精錬炉で鉄インゴットを20個作る。',
    h:()=>!unlocked('furnace')?{s:'「研究」→「機械技術」→「粉砕と精錬」を終える。鉄鉱石10個が必要。',at:'iron_ore'}:{s:'鉄鉱石の採掘機から精錬炉へ搬送路をつなぐ。精錬炉を押し、レシピを「鉄精錬」にする。',at:'iron_ore'},

@@ -19,17 +19,24 @@ const recipeOk = r => !r.res || !!G.res[r.res];
 /* ---------- 所持品 ---------- */
 const bagCap = () => 250 + EFF.bag;
 const bagN = () => {let n = 0;for (const k in G.inv) n += G.inv[k];return n;};
-function give(id,n){const f = Math.min(n, bagCap() - bagN());if (f > 0){G.inv[id] = (G.inv[id] || 0) + f;G.seenItems[id] = 1;}return Math.max(0,f);}
+function give(id,n){const f = Math.min(n, bagCap() - bagN());if (f > 0){G.inv[id] = (G.inv[id] || 0) + f;G.seenItems[id] = G.seenItems[baseOf(id)] = 1;}return Math.max(0,f);}
 function take(o,id,n){const h = o[id] || 0, k = Math.min(h,n);if (k > 0){o[id] = h - k;if (o[id] <= 0) delete o[id];}return k;}
+// 品質違いをまとめて数える・使う(hi=true は良い品質から)。使った分の品質の合計を q で返す
+const nOf = (o,b) => (o[b] || 0)+(o[b+'+1'] || 0)+(o[b+'+2'] || 0);
+function takeQ(o,b,n,hi){let g = 0, q = 0;for (const k of hi ? [2,1,0] : [0,1,2]){const t = take(o,k ? b+'+'+k : b,n-g);g += t;q += t*k;}return {n:g,q};}
+// 平均品質 v(0〜2)から実際の品質を決める
+const rollQ = v => {const f = Math.floor(v);return clamp(f+(Math.random() < v-f ? 1 : 0),0,2);};
+const add1 = (o,id,n = 1) => {o[id] = (o[id] || 0)+n;};
+const qBonus = m => .04+(m.lv-1)*.06+.2*m.mods.filter(x => x === 'fine').length;
 const sum = o => {let n = 0;for (const k in o) n += o[k];return n;};
 // 建築・研究素材は所持品と現在エリアの倉庫から使う
-function have(id){let n = G.inv[id] || 0;for (const m of cur().ms) if (m.d.kind === 'store') n += m.out[id] || 0;return n;}
+function have(id){let n = nOf(G.inv,id);for (const m of cur().ms) if (m.d.kind === 'store') n += nOf(m.out,id);return n;}
 function lackOf(mat){for (const k in mat || {}) if (have(k) < mat[k]) return `${ITEMS[k].n}が${mat[k]-have(k)}個足りない`;return null;}
-function consume(mat){for (const k in mat || {}){let n = mat[k];n -= take(G.inv,k,n);for (const m of cur().ms){if (!n) break;if (m.d.kind === 'store') n -= take(m.out,k,n);}}}
+function consume(mat){for (const k in mat || {}){let n = mat[k];n -= takeQ(G.inv,k,n).n;for (const m of cur().ms){if (!n) break;if (m.d.kind === 'store') n -= takeQ(m.out,k,n).n;}}}
 function pay(n){G.money -= n;G.st.spent += n;G.st.minOut += n;}
 function earn(n,auto){G.money += n;G.st.earned += n;G.st.minIn += n;if (auto) G.st.autoSold += n;}
 const price = id => ITEMS[id].p * (1 + EFF.sell) * (G.ev && G.ev.id === 'trader' ? 1.25 : 1);
-function sellInv(id,n){const k = take(G.inv,id,n);if (!k) return 0;const v = Math.round(price(id)*k);earn(v);G.st.soldN += k;G.st.sold[id] = (G.st.sold[id] || 0) + k;return v;}
+function sellInv(id,n){const k = take(G.inv,id,n);if (!k) return 0;const v = Math.round(price(id)*k);earn(v);G.st.soldN += k;add1(G.st.sold,baseOf(id),k);return v;}
 function dropAt(a,id,n,x,y){if (n <= 0) return;
   for (const d of a.drops) if (d.id === id && Math.abs(d.x-x) < .8 && Math.abs(d.y-y) < .8 && d.age > .6 && !d.dr){d.n += n;return;}
   const an = Math.random()*6.283, s = .8 + Math.random();a.drops.push({id,n,x,y,z:.3,vx:Math.cos(an)*s,vy:Math.sin(an)*s,vz:3,age:0});}
@@ -62,6 +69,7 @@ function canPlace(a,t,x,y,dir,ignore){
     if (a.i === G.cur && !BELTISH[d.kind] && Math.abs(G.pl.x-X-.5) < .75 && Math.abs(G.pl.y-Y-.5) < .75) return '自分が立っている場所には置けない';
     for (const c of a.chests) if (Math.floor(c.x) === X && Math.floor(c.y) === Y) return '宝箱がある';
   }
+  if (d.kind === 'wall' && a.i === G.cur && a.mobs.some(e => e.hp > 0 && Math.abs(e.x-x-.5) < .5+e.r*.7 && Math.abs(e.y-y-.5) < .5+e.r*.7)) return '魔物がいる場所には置けない';
   if (d.kind === 'mine' && vein <= 0) return vein < 0 ? 'この鉱脈には上位の採掘機が必要' : '鉱脈の上に置く必要がある';
   return null;
 }
@@ -166,7 +174,9 @@ function pushItem(c,id,from,p){const k = c.d.kind, it = {id,p,from,out:k === 'sp
 function accepts(t,id,op){return t.belt ? room(t,op) : t.hp > 0 && mAccept(t,id);}
 function chooseOut(c,it){
   const o = outsOf(c), ok = d => c.tg[d] && accepts(c.tg[d],it.id,(d+2)%4);
-  if (c.d.kind === 'sort'){const s = c.set;for (const r of [0,3,1]){const f = s.f[r];if (f && (f.includes(it.id) || f.includes('#'+ITEMS[it.id].tag))) return (c.dir+r)%4;}return (c.dir+s.def)%4;}
+  if (c.d.kind === 'sort'){const s = c.set;const q = qOf(it.id), b = baseOf(it.id);
+    // 優先順: 上質・極上の指定 → 資源 → 分類 → 並の指定
+    for (const k of [q ? '@'+q : null,b,'#'+ITEMS[b].tag,q ? null : '@0']) if (k) for (const r of [0,3,1]) if (s.f[r] && s.f[r].includes(k)) return (c.dir+r)%4;return (c.dir+s.def)%4;}
   if (c.set.mode === 'prio'){for (const d of o) if (ok(d)) return d;return -1;}
   if (c.set.mode === 'free'){let b = -1, bn = 1e9;for (const d of o) if (ok(d)){const t = c.tg[d], n = t.belt ? t.items.length/t.d.cap : sum(t.inp)/(t.cap || 1);if (n < bn){bn = n;b = d;}}return b;}
   for (let k = 0; k < 3; k++){const d = o[(c.sr+k)%3];if (ok(d)){c.sr = (c.sr+k+1)%3;return d;}}return -1;
@@ -202,7 +212,7 @@ function stepBelts(a,dt){
   }
 }
 function readyIdx(s,op){if (s.d.kind !== 'cross') return s.items[0].out === op && s.items[0].p >= 1-1e-6 ? 0 : -1;return s.items.findIndex(i => i.out === op && i.p >= 1-1e-6);}
-function pickOut(m){if (m.d.kind === 'store'){if (!m.set.emit) return null;if (m.set.only) return m.out[m.set.only] ? m.set.only : null;}if (m.d.kind === 'transfer' && m.set.mode === 'send') return null;for (const k in m.out) return k;return null;}
+function pickOut(m){if (m.d.kind === 'store'){if (!m.set.emit) return null;if (m.set.only){for (const q of [0,1,2]){const k = qid(m.set.only,q);if (m.out[k]) return k;}return null;}}if (m.d.kind === 'transfer' && m.set.mode === 'send') return null;for (const k in m.out) return k;return null;}
 // 搬出先がない設備を、隣の搬送路や設備へつながる向きに直せるなら、その向きを返す(なければ -1)
 function findTurn(a,m){if (m.belt || m.core || !m.d.out || m.d.kind === 'store' || m.outBelt || m.tgt) return -1;
   for (const belt of [true,false]) for (const k of [1,3,2]){const dir = (m.dir+k)%4, [X,Y] = outCell({d:m.d,x:m.x,y:m.y,dir}), e = inb(X,Y) ? a.ent[idx(X,Y)] : null;if (!e || e === m || e.core) continue;if (belt ? e.belt && takesFrom(e,(dir+2)%4) : ['store','sell'].includes(e.d.kind) && sideAccept(e,X-DX[dir],Y-DY[dir])) return dir;}
@@ -244,7 +254,7 @@ function rebuildNets(a){
   a.dirty = false;
 }
 function burn(g,load,dt){ // 負荷に応じて燃料を消費
-  if (g.fuel <= 0){for (const k in g.inp){take(g.inp,k,1);g.fuel = g.d.fuel[k];stat('cons',k,1);break;}}
+  if (g.fuel <= 0){for (const k in g.inp){take(g.inp,k,1);g.fuel = g.d.fuel[baseOf(k)]*QUAL[qOf(k)].fuel;stat('cons',k,1);break;}}
   g.load = load;if (g.fuel > 0){g.fuel = Math.max(0,g.fuel - dt*load);g.anim += dt*load*1.4;}
 }
 function solve(a,dt){
@@ -277,25 +287,25 @@ function solve(a,dt){
 }
 
 /* ---------- 設備の処理 ---------- */
-function stat(k,id,n){G.st[k][id] = (G.st[k][id] || 0) + n;G.rate[k][id] = (G.rate[k][id] || 0) + n;}
+function stat(k,id,n){id = baseOf(id);G.st[k][id] = (G.st[k][id] || 0) + n;G.rate[k][id] = (G.rate[k][id] || 0) + n;}
 function mAccept(m,id){
-  const k = m.d.kind, i = m.inp;
+  const k = m.d.kind, i = m.inp, b = baseOf(id);
   if (k === 'proc'){
-    let r = RECIPES[m.rec];if (m.set.auto && EFF.auto && !r.i[id] && !sum(i) && !m.busy){const q = Object.values(RECIPES).find(q => q.m === m.t && recipeOk(q) && q.rank <= m.lv && q.i[id]);if (q){m.rec = q.id;r = q;}}
-    return !!r.i[id] && (i[id] || 0) < Math.max(r.i[id]*2,m.cap);}
+    let r = RECIPES[m.rec];if (m.set.auto && EFF.auto && !r.i[b] && !sum(i) && !m.busy){const q = Object.values(RECIPES).find(q => q.m === m.t && recipeOk(q) && q.rank <= m.lv && q.i[b]);if (q){m.rec = q.id;r = q;}}
+    return !!r.i[b] && nOf(i,b) < Math.max(r.i[b]*2,m.cap);}
   if (k === 'store') return sum(m.out) < m.cap;
   if (k === 'sell') return sellRule(m,id).on && sum(i) < m.cap;
-  if (k === 'gen' || k === 'mgen') return !!m.d.fuel[id] && sum(i) < m.cap;
-  if (k === 'analyze') return !!ANALYZE[id] && sum(i) < m.cap;
-  if (k === 'repair') return id === 'iron' && sum(i) < m.cap;
+  if (k === 'gen' || k === 'mgen') return !!m.d.fuel[b] && sum(i) < m.cap;
+  if (k === 'analyze') return !!ANALYZE[b] && sum(i) < m.cap;
+  if (k === 'repair') return b === 'iron' && sum(i) < m.cap;
   if (k === 'transfer') return m.set.mode === 'send' && sum(i) < m.cap;
   return false;
 }
 function insert(m,id,n = 1){const o = m.d.kind === 'store' ? m.out : m.inp;o[id] = (o[id] || 0) + n;}
 const DEF_RULE = {on:true,keep:0,max:0,pr:0};
-const sellRule = (m,id) => m.set.rule[id] || DEF_RULE;
+const sellRule = (m,id) => m.set.rule[id] || m.set.rule[baseOf(id)] || DEF_RULE;
 function setRecipe(m,id){if (m.rec === id) return;if (m.busy){const r = RECIPES[m.busy];for (const k in r.i) m.out[k] = (m.out[k] || 0) + r.i[k];m.busy = null;m.pg = 0;}
-  const r = RECIPES[id];for (const k in m.inp) if (!r.i[k]){m.out[k] = (m.out[k] || 0) + m.inp[k];delete m.inp[k];}m.rec = id;}
+  const r = RECIPES[id];for (const k in m.inp) if (!r.i[baseOf(k)]){m.out[k] = (m.out[k] || 0) + m.inp[k];delete m.inp[k];}m.rec = id;}
 function veinUnder(a,m){let best = null;const c = {};for (let Y = m.y; Y < m.y+m.d.s; Y++) for (let X = m.x; X < m.x+m.d.s; X++){const i = idx(X,Y);if (a.vt[i] && a.va[i] > 0 && VEIN_TIER[a.vt[i]] <= m.d.tier){const o = c[a.vt[i]] = c[a.vt[i]] || {id:a.vt[i],n:0,cells:[]};o.n += a.va[i];o.cells.push(i);if (!best || o.n > best.n) best = o;}}return best;}
 function set(m,st,why){m.st = st;m.why = why || '';}
 function pre(a,m){ // 稼働したいかを判定
@@ -306,7 +316,7 @@ function pre(a,m){ // 稼働したいかを判定
     case 'mine':{if (m.vein === undefined || m.vein === null || m.chk-- <= 0){m.vein = veinUnder(a,m);m.chk = 50;}if (!m.vein || m.vein.n <= 0) return set(m,'input_missing','鉱脈を掘り尽くした。別の鉱脈へ移そう。');
       if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));m.want = true;return;}
     case 'proc':{const r = RECIPES[m.rec];if (!m.busy){if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));
-      for (const i in r.i) if ((m.inp[i] || 0) < r.i[i]) return set(m,'input_missing',`${ITEMS[i].n}があと${r.i[i]-(m.inp[i] || 0)}個必要。`);}m.want = true;return;}
+      for (const i in r.i) if (nOf(m.inp,i) < r.i[i]) return set(m,'input_missing',`${ITEMS[i].n}があと${r.i[i]-nOf(m.inp,i)}個必要。`);}m.want = true;return;}
     case 'sell':for (const s of m.adj) if (sellPick(m,s.out,true)){m.want = true;return;}if (sum(m.inp)){m.want = true;return;}return set(m,'idle','売却できる資源を待っている。');
     case 'gen':case 'mgen':if (m.fuel <= 0 && !sum(m.inp)) return set(m,'input_missing',`燃料がない(${Object.keys(m.d.fuel).map(i => ITEMS[i].n).join('・')})。`);return set(m,(m.load || 0) > .01 ? 'working' : 'idle',(m.load || 0) > .01 ? `負荷 ${Math.round(m.load*100)}% で発電中。` : '需要を待っている。');
     case 'batt':return set(m,m.store > 1 ? 'working' : 'idle',m.store > 1 ? '電力をためている。' : '余剰電力を待っている。');
@@ -315,7 +325,7 @@ function pre(a,m){ // 稼働したいかを判定
     case 'store':return set(m,sum(m.out) >= m.cap ? 'output_blocked' : 'working',sum(m.out) >= m.cap ? '容量がいっぱい。' : '');
     case 'turret':m.tg = pickTarget(a,m);if (!m.tg) return set(m,'idle','射程内に敵がいない。');m.want = true;return;
     case 'repair':m.job = null;for (const e of a.ms) if (e.hp < e.mhp && e !== m && near(m,e,m.rng) && (!m.job || e.hp/e.mhp < m.job.hp/m.job.mhp)) m.job = e;if (!m.job) for (const e of a.belts) if (e.hp < e.mhp && near(m,e,m.rng)){m.job = e;break;}
-      if (!m.job) return set(m,'idle','損傷した設備はない。');if (!m.inp.iron && !(m.fuel > 0)) return set(m,'input_missing','修理用の鉄インゴットがない。');m.want = true;return;
+      if (!m.job) return set(m,'idle','損傷した設備はない。');if (!nOf(m.inp,'iron') && !(m.fuel > 0)) return set(m,'input_missing','修理用の鉄インゴットがない。');m.want = true;return;
     case 'analyze':if (!sum(m.inp) && !m.busyI) return set(m,'input_missing','解析する魔物素材や遺物がない。');m.want = true;return;
     case 'drone':case 'vacuum':if (sum(m.out) >= m.cap) return set(m,'output_blocked','回収容器がいっぱい。');if (!a.drops.length && !(m.dr && m.dr.c)) return set(m,'idle','範囲内にドロップがない。');m.want = true;return;
     case 'transfer':if (m.set.mode === 'recv') return set(m,sum(m.out) >= m.cap ? 'output_blocked' : 'working',sum(m.out) ? '受信した資源を搬出中。' : '送信側からの資源を待っている。');
@@ -329,15 +339,15 @@ function sellPick(m,o,keep){let b = null, bp = -1;for (const id in o){const r = 
 function work(a,m,dt){
   const k = m.d.kind, sp = dt*m.speed;
   switch (k){
-    case 'mine':{const v = m.vein;m.pg += sp*m.d.rate*(G.ev && G.ev.id === 'bounty' ? 2 : 1);while (m.pg >= 1 && sum(m.out) < m.cap){m.pg -= 1;m.out[v.id] = (m.out[v.id] || 0) + 1;stat('prod',v.id,1);G.st.mined++;const u = 1-EFF.save;let c = v.cells.find(i => a.va[i] > 0);if (c === undefined){v.n = 0;break;}a.va[c] = Math.max(0,a.va[c]-u);v.n -= u;a.diff.vein[c] = 1;if (!a.va[c]) a.repaint && a.repaint(c%N,(c/N)|0);}m.pg = Math.min(m.pg,1);break;}
-    case 'proc':{if (!m.busy){const r = RECIPES[m.rec];for (const i in r.i){take(m.inp,i,r.i[i]);stat('cons',i,r.i[i]);}m.busy = m.rec;m.pg = 0;}
-      const r = RECIPES[m.busy];m.pg += sp/r.t;if (m.pg >= 1){for (const i in r.o){m.out[i] = (m.out[i] || 0) + r.o[i];stat('prod',i,r.o[i]);G.st.made[i] = (G.st.made[i] || 0) + r.o[i];G.seenItems[i] = 1;}m.busy = null;m.pg = 0;}break;}
+    case 'mine':{const v = m.vein;m.pg += sp*m.d.rate*(G.ev && G.ev.id === 'bounty' ? 2 : 1);while (m.pg >= 1 && sum(m.out) < m.cap){m.pg -= 1;add1(m.out,qid(v.id,rollQ(qBonus(m))));stat('prod',v.id,1);G.st.mined++;const u = 1-EFF.save;let c = v.cells.find(i => a.va[i] > 0);if (c === undefined){v.n = 0;break;}a.va[c] = Math.max(0,a.va[c]-u);v.n -= u;a.diff.vein[c] = 1;if (!a.va[c]) a.repaint && a.repaint(c%N,(c/N)|0);}m.pg = Math.min(m.pg,1);break;}
+    case 'proc':{if (!m.busy){const r = RECIPES[m.rec];let n = 0, q = 0;for (const i in r.i){const t = takeQ(m.inp,i,r.i[i],true);n += t.n;q += t.q;stat('cons',i,r.i[i]);}m.bq = n ? q/n : 0;m.busy = m.rec;m.pg = 0;}
+      const r = RECIPES[m.busy];m.pg += sp/r.t;if (m.pg >= 1){for (const i in r.o){for (let k = 0; k < r.o[i]; k++) add1(m.out,qid(i,rollQ((m.bq || 0)+qBonus(m))));stat('prod',i,r.o[i]);G.st.made[i] = (G.st.made[i] || 0) + r.o[i];G.seenItems[i] = 1;}m.busy = null;m.pg = 0;}break;}
     case 'sell':{m.smT = (m.smT || 0) + dt;if (m.smT >= 60){m.smT = 0;m.sm = {};}m.pg += sp*m.d.rate;while (m.pg >= 1){m.pg -= 1;let id = sellPick(m,m.inp), src = m.inp;if (!id) for (const s of m.adj){id = sellPick(m,s.out,true);if (id){src = s.out;break;}}
       if (!id){m.pg = 0;break;}take(src,id,1);m.sm = m.sm || {};m.sm[id] = (m.sm[id] || 0) + 1;const v = price(id);earn(v,true);stat('sold',id,1);m.sold = (m.sold || 0) + v;m.coin = 1;}break;}
     case 'lab':m.pg += sp*m.d.rate;if (m.pg >= 1){m.pg -= 1;G.rp += 1;G.st.rpMade++;}G.st.labOn = 1;break;
-    case 'analyze':if (!m.busyI){for (const i in m.inp){take(m.inp,i,1);m.busyI = i;stat('cons',i,1);break;}m.pg = 0;}m.pg += sp/2;if (m.pg >= 1){G.rp += ANALYZE[m.busyI];G.st.rpMade += ANALYZE[m.busyI];m.busyI = null;m.pg = 0;}break;
+    case 'analyze':if (!m.busyI){for (const i in m.inp){take(m.inp,i,1);m.busyI = i;stat('cons',i,1);break;}m.pg = 0;}m.pg += sp/2;if (m.pg >= 1){const g = Math.round(ANALYZE[baseOf(m.busyI)]*QUAL[qOf(m.busyI)].p);G.rp += g;G.st.rpMade += g;m.busyI = null;m.pg = 0;}break;
     case 'transfer':m.pg += sp*m.d.rate;while (m.pg >= 1){m.pg -= 1;let id = null;for (id in m.inp) break;if (!id || sum(m.dst.out) >= m.dst.cap){m.pg = 0;break;}take(m.inp,id,1);m.dst.out[id] = (m.dst.out[id] || 0) + 1;G.st.sent++;m.gateOk = m.dst.gateOk = 1;m.puff = m.dst.puff = 1;}break;
-    case 'repair':{if (!(m.fuel > 0)){take(m.inp,'iron',1);stat('cons','iron',1);m.fuel = 150;}const h = Math.min(30*sp,m.fuel,m.job.mhp-m.job.hp);const was = m.job.hp <= 0;m.job.hp += h;m.fuel -= h;if (was) a.dirty = true;break;}
+    case 'repair':{if (!(m.fuel > 0)){takeQ(m.inp,'iron',1);stat('cons','iron',1);m.fuel = 150;}const h = Math.min(30*sp,m.fuel,m.job.mhp-m.job.hp);const was = m.job.hp <= 0;m.job.hp += h;m.fuel -= h;if (was) a.dirty = true;break;}
     case 'barrier':m.sh = Math.min(m.d.shield*m.lv,m.sh+40*sp);break;
     case 'drone':droneTick(a,m,dt);break;
     case 'vacuum':{const cx = m.x+.5, cy = m.y+.5;for (const d of a.drops){const q = dist(cx,cy,d.x,d.y);if (q > m.rng) continue;if (q < .7){const f = Math.min(d.n,m.cap-sum(m.out));if (f > 0){m.out[d.id] = (m.out[d.id] || 0) + f;d.n -= f;}}else {d.x += (cx-d.x)/q*dt*5;d.y += (cy-d.y)/q*dt*5;}}a.drops = a.drops.filter(d => d.n > 0);break;}

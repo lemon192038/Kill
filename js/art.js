@@ -149,10 +149,20 @@ const SPR = new Map();const FR = 6;
 function spr(key,w,h,ox,oy,fn,sc = SS){let s = SPR.get(key);if (!s){const c = mkC(w*sc,h*sc), x = c.getContext('2d');x.scale(sc,sc);x.translate(ox,oy);fn(x);s = {c,w,h,ox,oy};SPR.set(key,s);}return s;}
 const put = (c,s,x,y) => c.drawImage(s.c,x-s.ox,y-s.oy,s.w,s.h);
 const ANIM = new Set(['miner_s','miner_m','miner_l','vacuum','crusher','furnace','alloy','synth','seller','steam','managen','tower','manafurnace','sensor','lab','analyzer','transfer','dimgate']);
-const NODIR = new Set(['relay','manarelay','battery','sensor','repair','barrier','ballista','cannon','flame','tesla','laser','core','wall']);
+const NODIR = new Set(['relay','manarelay','battery','sensor','repair','barrier','ballista','cannon','flame','tesla','laser','core','fence','fence2','wall','wall2']);
 function machineSpr(t,dir,f,on){const s = t === 'core' ? 3 : M[t].s;if (NODIR.has(t)) dir = 0;f = ANIM.has(t) ? Math.floor(f*FR)%FR : 0;const S = s*16;
   return spr(`m${t}${dir}${f}${on ? 1 : 0}`,S*2+30,S*2+48,S+8,S+38,c => {const q = new Model(dir,t.length*31+t.charCodeAt(0));(MODELS[t] || TURRET_BASE[t])(q,f/FR,on);q.draw(c);});}
-function wallSpr(mask,dmg){return spr(`w${mask}${dmg}`,48,56,20,36,c => {const q = new Model(0,7+mask);if (mask&1) q.box(0,-10,9,12,0,13,'stone',{r:.5});q.box(0,0,15,15,0,16,'stone',{r:1});if (mask&2) q.box(10,0,12,9,0,13,'stone',{r:.5});if (mask&8) q.box(-10,0,12,9,0,13,'stone',{r:.5});if (mask&4) q.box(0,10,9,12,0,13,'stone',{r:.5});q.box(0,0,10,10,16,2,'dark',{bolt:1,ns:1});q.draw(c);if (dmg){c.strokeStyle = '#26231e';c.lineWidth = .9;c.beginPath();c.moveTo(-4,-14);c.lineTo(0,-8);c.lineTo(-2,-2);c.lineTo(3,5);c.moveTo(0,-8);c.lineTo(5,-6);c.stroke();}});}
+// 柵と防壁。mask は隣の柵・壁とつながる向き(1上 2右 4下 8左)
+const WALLS = {
+  fence(q,m){const rail = (x,y,w,d) => {for (const z of [4,10]) q.box(x,y,w,d,z,2.4,'wood',{ns:1});};q.box(0,0,6,6,0,17,'wood',{r:.5});if (!m){rail(-7,0,8,2.4);rail(7,0,8,2.4);q.box(-12,0,4.6,4.6,0,14,'wood');q.box(12,0,4.6,4.6,0,14,'wood');}
+    if (m&1) rail(0,-10,2.4,13);if (m&4) rail(0,10,2.4,13);if (m&2){rail(10,0,13,2.4);q.box(9,0,3.6,3.2,0,14,'wood',{ns:1});}if (m&8){rail(-10,0,13,2.4);q.box(-8,0,3.6,3.2,0,14,'wood',{ns:1});}},
+  fence2(q,m){const v = (x,y) => q.box(x,y,2,2,0,17,'steel',{ns:1}), h = m || 10;q.box(0,0,5.4,5.4,0,20,'dark');
+    if (h&8){q.box(-10,0,13,2,3,1.8,'dark',{ns:1});for (const x of [-13.5,-9.5,-5.5]) v(x,0);q.box(-10,0,13,2,13,1.8,'dark',{ns:1});}if (h&2){q.box(10,0,13,2,3,1.8,'dark',{ns:1});for (const x of [5.5,9.5,13.5]) v(x,0);q.box(10,0,13,2,13,1.8,'dark',{ns:1});}
+    if (h&1){for (const y of [-13.5,-9.5,-5.5]) v(0,y);q.box(0,-10,2,13,13,1.8,'dark',{ns:1});}if (h&4){for (const y of [5.5,9.5,13.5]) v(0,y);q.box(0,10,2,13,13,1.8,'dark',{ns:1});}},
+  wall(q,m){if (m&1) q.box(0,-10,9,12,0,13,'stone',{r:.5});q.box(0,0,15,15,0,16,'stone',{r:1});if (m&2) q.box(10,0,12,9,0,13,'stone',{r:.5});if (m&8) q.box(-10,0,12,9,0,13,'stone',{r:.5});if (m&4) q.box(0,10,9,12,0,13,'stone',{r:.5});q.box(0,0,10,10,16,2,'dark',{bolt:1,ns:1});},
+  wall2(q,m){if (m&1) q.box(0,-10,14,12,0,18,'steel',{r:.5});q.box(0,0,22,20,0,20,'steel',{r:1,bolt:1});if (m&2) q.box(11,0,10,14,0,18,'steel',{r:.5});if (m&8) q.box(-11,0,10,14,0,18,'steel',{r:.5});if (m&4) q.box(0,10,14,12,0,18,'steel',{r:.5,bolt:1});q.box(0,0,14,12,20,2.4,'ochre',{ns:1});}
+};
+function wallSpr(mask,dmg,t = 'wall'){return spr(`w${t}${mask}_${dmg}`,48,60,22,40,c => {const q = new Model(0,7+mask);WALLS[t](q,mask);q.draw(c);if (dmg){c.strokeStyle = '#26231e';c.lineWidth = 1;c.beginPath();c.moveTo(-4,-14);c.lineTo(0,-8);c.lineTo(-2,-2);c.lineTo(3,5);c.moveTo(0,-8);c.lineTo(5,-6);c.stroke();}});}
 /* ---------- 搬送路 ---------- */
 const EDGE = [[0,-16],[16,0],[0,16],[-16,0]];
 function railPath(c,i,o,off){ // 入口iから出口oへ、中心からoffずれた線
@@ -220,7 +230,9 @@ function stoneShape(c,k,x,y,R,col){const [L,B,D] = col;c.save();c.translate(x,y)
   else {O = [[-6.6,-6],[0,-8.6],[7,-5.6],[7,5],[0.4,8.6],[-6.6,5]];poly(O,B);poly([[-6.6,-6],[0,-8.6],[7,-5.6],[.4,-2.8]],L);poly([[.4,-2.8],[7,-5.6],[7,5],[.4,8.6]],D);line([[-5,-2],[-1.4,-.4],[-1.4,4.6],[-5,2.6],[-5,-2]],rgba(L,.9),.9);line([[2,-1.4],[5.6,-3],[5.6,2.4],[2,4.4],[2,-1.4]],rgba(B,.9),.9);line([[-3.4,-6],[0,-7.4],[3.4,-5.8]],'rgba(255,255,255,.7)',.7);}
   poly(O);c.strokeStyle = rgba(D,.95);c.lineWidth = .9;c.stroke();c.restore();}
 /* ---------- アイテムアイコン(24pxの箱) ---------- */
-function drawItem(c,id){const I = ITEMS[id], [L,B,D] = I.c, r = rng(id.length*37+id.charCodeAt(0));c.lineJoin = 'round';const out = w => {c.strokeStyle = rgba(D,.95);c.lineWidth = w || 1;c.stroke();};const pg = (p,f) => {c.beginPath();p.forEach(q => c.lineTo(...q));c.closePath();c.fillStyle = f;c.fill();};
+// 品質の印: 上質は銀のひし形1つ、極上は金のひし形2つ(色だけに頼らず数でも分かる)
+function drawItem(c,id){drawBase(c,baseOf(id));const q = qOf(id);for (let k = 0; k < q; k++){const x = 7.4-k*7, y = 7.2;c.beginPath();c.moveTo(x,y-4.3);c.lineTo(x+3.8,y);c.lineTo(x,y+4.3);c.lineTo(x-3.8,y);c.closePath();c.fillStyle = q > 1 ? '#f2c84b' : '#eef2f4';c.fill();c.strokeStyle = '#1d1a16';c.lineWidth = 1.1;c.stroke();}}
+function drawBase(c,id){const I = ITEMS[id], [L,B,D] = I.c, r = rng(id.length*37+id.charCodeAt(0));c.lineJoin = 'round';const out = w => {c.strokeStyle = rgba(D,.95);c.lineWidth = w || 1;c.stroke();};const pg = (p,f) => {c.beginPath();p.forEach(q => c.lineTo(...q));c.closePath();c.fillStyle = f;c.fill();};
   switch (I.k){
     case 'ore':oreLump(c,-3.6,2.4,6,I.c,r);oreLump(c,4.4,3.4,4.6,I.c,r);oreLump(c,1,-3.4,5,I.c,r);break;
     case 'log':for (const [x,y] of [[-2,4],[0,-2.4]]){c.save();c.translate(x,y);c.rotate(-.3);c.fillStyle = D;c.fillRect(-8,-3.2,15,6.4);c.fillStyle = B;c.fillRect(-8,-3.2,15,4.4);c.strokeStyle = rgba(D,.6);c.lineWidth = .6;c.beginPath();c.moveTo(-7,-1.4);c.lineTo(6,-1);c.moveTo(-6,.4);c.lineTo(5,.6);c.stroke();c.fillStyle = L;c.beginPath();c.ellipse(7,0,2.2,3.2,0,0,7);c.fill();out(.8);c.beginPath();c.ellipse(7,0,1,1.6,0,0,7);c.stroke();c.restore();}break;
@@ -248,6 +260,6 @@ const urls = {};const itemURL = id => urls[id] || (urls[id] = itemSpr(id).c.toDa
 function machineURL(t){if (urls['m'+t]) return urls['m'+t];const d = M[t], k = d.kind, c = mkC(112,112), x = c.getContext('2d');let S = d.s*32+14;x.scale(112/S,112/S);
   if (BELTISH[k]){x.translate(S/2,S/2);put(x,k === 'belt' ? beltSpr(t,1,8,1) : nodeSpr(k,0,15,0),0,0);}
   else if (k === 'found'){x.translate(S/2,S/2);foundTile(x,t === 'f_water' ? 1 : 2);}
-  else {x.translate(S/2-2,S/2+9);put(x,t === 'wall' ? wallSpr(0,0) : machineSpr(t,2,.2,true),0,0);if (k === 'turret') drawHead(x,t,-.6,0);if (k === 'golem') drawMob(x,{t:'golem_u',ph:0,an:1.57,r:.5},-0,2);}
+  else {x.translate(S/2-2,S/2+9);put(x,WALLS[t] ? wallSpr(0,0,t) : machineSpr(t,2,.2,true),0,0);if (k === 'turret') drawHead(x,t,-.6,0);if (k === 'golem') drawMob(x,{t:'golem_u',ph:0,an:1.57,r:.5},-0,2);}
   return urls['m'+t] = c.toDataURL();}
 function foundTile(c,k){c.fillStyle = 'rgba(10,10,10,.4)';c.fillRect(-15,-13,32,31);if (k === 1){for (let i = 0; i < 4; i++){c.fillStyle = ['#8f6f49','#836440','#96764f','#7d5f3c'][i];c.fillRect(-16,-16+i*8,32,7.4);c.fillStyle = 'rgba(255,230,190,.15)';c.fillRect(-16,-16+i*8,32,1);}c.fillStyle = '#4b5054';c.fillRect(-13,-16,3,32);c.fillRect(10,-16,3,32);}else {c.fillStyle = '#5b4540';c.fillRect(-16,-16,32,32);c.fillStyle = '#7a5b52';c.fillRect(-15,-15,14.4,14.4);c.fillRect(.6,.6,14.4,14.4);c.fillStyle = '#6e524a';c.fillRect(.6,-15,14.4,14.4);c.fillRect(-15,.6,14.4,14.4);c.fillStyle = '#b08a78';for (const [a,b] of [[-13,-13],[12,-13],[-13,12],[12,12]]) c.fillRect(a-.7,b-.7,1.6,1.6);}}

@@ -182,7 +182,7 @@ function smoke(x,y,k,tm,s = 1){for (let i = 0; i < 4; i++){const q = ((tm*.35+i/
 function drawAltar(c,a,tm){put(c,spr('al'+a.i,76,96,34,66,g => {const q = new Model(0,5), m = ['stone','ice','magma'][a.i];q.box(0,2,52,40,0,5,m,{r:3});q.box(0,0,34,26,5,5,m,{r:2});for (const [x,y] of [[-20,-13],[20,-13],[-20,17],[20,17]]){q.cyl(x,y,3.6,5,17,m,{band:[.9]});}q.crystal(0,4,13,11,[ITEMS.green.c,ITEMS.ice.c,ITEMS.red.c][a.i],{on:1});q.draw(g);}),(a.altar.x+.5)*TILE,(a.altar.y+.5)*TILE);}
 function drawMachine(c,a,m,tm,dt){
   const s = m.d.s, X = (m.x+s/2)*TILE, Y = (m.y+s/2)*TILE, on = m.run && m.hp > 0;
-  if (m.t === 'wall'){let k = 0;for (let d = 0; d < 4; d++){const e = inb(m.x+DX[d],m.y+DY[d]) && a.ent[idx(m.x+DX[d],m.y+DY[d])];if (e && e.t === 'wall') k |= 1<<d;}if (m.hp > 0) put(c,wallSpr(k,m.hp < m.mhp*.6 ? 1 : 0),X,Y);else {put(c,rockSpr(0,2,0),X,Y+5);}}
+  if (m.d.kind === 'wall'){let k = 0;for (let d = 0; d < 4; d++){const e = inb(m.x+DX[d],m.y+DY[d]) && a.ent[idx(m.x+DX[d],m.y+DY[d])];if (e && e.d.kind === 'wall' && e.hp > 0) k |= 1<<d;}if (m.hp > 0) {put(c,wallSpr(k,m.hp < m.mhp*.6 ? 1 : 0,m.t),X,Y);if (m.hp < m.mhp){c.fillStyle = 'rgba(18,17,15,.8)';c.fillRect(X-12,Y+11,24,4);c.fillStyle = m.hp < m.mhp*.35 ? '#d0604a' : '#a4c283';c.fillRect(X-11,Y+12,22*m.hp/m.mhp,2);}}else {put(c,rockSpr(0,2,0),X,Y+5);}}
   else {
     const lit = m.d.kind === 'gen' || m.d.kind === 'mgen' ? (m.load || 0) > .01 : on || m.t === 'relay' || m.t === 'manarelay' || (m.d.kind === 'batt' && m.store > 1);
     let f = 0;if (lit) f = m.d.kind === 'mine' ? (m.anim*1.1)%1 : (m.d.kind === 'lab' || m.t === 'sensor') ? (m.anim*.4)%1 : (m.anim*.8)%1;else f = m.f0 || 0;m.f0 = f;
@@ -197,5 +197,5 @@ function drawMachine(c,a,m,tm,dt){
   }
   if (m.hitT > 0){m.hitT -= dt;c.fillStyle = 'rgba(255,240,214,.22)';c.fillRect(m.x*TILE+2,m.y*TILE-4,s*TILE-4,s*TILE);}
   if (m.hp < m.mhp && m.hp > 0) bar(c,X,Y-s*16-12,s*18,m.hp/m.mhp,m.hp < m.mhp*.35 ? '#c4553d' : '#c9a24e');
-  if (cam.z > .55 && ['output_blocked','power_missing','mana_missing','broken','disabled','input_missing'].includes(m.st) && m.t !== 'wall') badge(c,X+s*12,Y-s*13,m.st);
+  if (cam.z > .55 && ['output_blocked','power_missing','mana_missing','broken','disabled','input_missing'].includes(m.st) && m.d.kind !== 'wall') badge(c,X+s*12,Y-s*13,m.st);
 }

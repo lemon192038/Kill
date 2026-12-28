@@ -9,5 +9,6 @@
 | 5 | 2.5D アセットとアニメーション | art.js, actors.js, render.js | 1 | 済 |
 | 6 | HUD・各パネル・効果音・入力 | ui.js, sound.js, main.js | 3-5 | 済 |
 | 7 | 実機 iPad での確認と調整 | - | 6 | 未 |
-| 8 | アイテムの品質と品質による仕分け | data/factory/ui | 3 | 未 |
-| 9 | 中盤以降の経済バランス調整 | data.js | 7 | 未 |
+| 8 | アイテムの品質と品質による仕分け | data/factory/ui | 3 | 済 |
+| 9 | 魔物の設備攻撃、柵・壁 | data/world/combat/art/ui | 5 | 済 |
+| 10 | 中盤以降の経済バランス調整 | data.js | 7 | 未 |
