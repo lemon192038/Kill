@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>MAGIC INDUSTRY</title>
+<meta name="claude:search" content="魔石を集めて工場を自動化する2D見下ろし型のブラウザゲーム。モンスターを討伐し、採掘機・搬送路・精錬炉・発電機・砲台をつないで生産ラインを作り、研究とボス討伐で3つのエリアを開拓する。落ち着いた工業ファンタジーの見た目。キーボードとマウス、タッチの両方で遊べる。Factorio風の工場自動化アクション。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="title">
+<canvas id="game"></canvas>
+<div id="hud">
+  <section id="vital" aria-label="状態"></section>
+  <section id="money" aria-label="資源"></section>
+  <section id="mini" aria-label="地図"><canvas id="map" width="192" height="192"></canvas><p id="where"></p></section>
+  <section id="quest" aria-label="目標"></section>
+  <nav id="menu" aria-label="メニュー"></nav>
+  <section id="bar" aria-label="武器とスキル"></section>
+  <button id="act" hidden></button>
+  <section id="boss" hidden></section>
+  <section id="notes" aria-live="polite"></section>
+  <section id="tool" hidden></section>
+  <div id="stick"><i></i></div>
+  <button id="atk" aria-label="攻撃"></button><button id="dodge" aria-label="回避"></button>
+</div>
+<aside id="panel" hidden></aside>
+<div id="title"></div>
+<div id="modal" hidden></div>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/factory.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/art.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
