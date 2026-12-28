@@ -218,10 +218,28 @@ function interact(){const p = G.pl, a = cur();if (p.dead) return null;
   for (const c of a.chests) if (!c.o && dist(c.x,c.y,p.x,p.y) < 1.5) return {k:'chest',c,n:'宝箱を開ける'};
   if (!a.bossOn && dist(a.altar.x+.5,a.altar.y+.5,p.x,p.y) < 2) return {k:'altar',n:`${MOBS[AREAS[a.i].boss].n}を呼び出す`};
   const fxx = Math.floor(p.x+Math.cos(p.face)*.9), fy = Math.floor(p.y+Math.sin(p.face)*.9);
-  for (const [X,Y] of [[fxx,fy],[Math.floor(p.x),Math.floor(p.y)]]) if (inb(X,Y)){const i = idx(X,Y), m = a.ent[i];if (m && !m.belt && !m.core && m.hp < m.mhp && (m.hp <= 0 || !a.vt[i])) return {k:'fix',m,n:`${m.d.n}を修理 (${fmt(repairCost(m))})`};if (a.vt[i] && a.va[i] > 0 && !m) return {k:'dig',i,n:`${ITEMS[a.vt[i]].n}を掘る`,hold:1};}
+  for (const [X,Y] of [[fxx,fy],[Math.floor(p.x),Math.floor(p.y)]]) if (inb(X,Y)){const i = idx(X,Y), m = a.ent[i];if (m && !m.belt && !m.core && m.hp < m.mhp && (m.hp <= 0 || !a.vt[i])) return {k:'fix',m,n:`${m.d.n}を修理 (${fmt(repairCost(m))})`};}
+  const v = digTarget(a);if (v >= 0) return {k:'dig',i:v,n:`${ITEMS[a.vt[v]].n}を掘る`};
   if (dist(BASE.x,BASE.y,p.x,p.y) < 3.6) return {k:'base',n:'拠点を開く'};return null;}
 function openChest(a,c){c.o = 1;const r = Math.random, k = [1,5,20][a.i];const g = Math.round((60+r()*120)*k);G.money += g;note(`宝箱から資金${fmt(g)}を得た`,'good');const st = [['green',6],['purple',3],['gold',1]][a.i];dropAt(a,st[0],st[1]+Math.floor(r()*3),c.x,c.y+.6);if (c.g || r() < .35) dropAt(a,'relic',1,c.x,c.y+.6);if (c.g && r() < .6) dropAt(a,'blueprint',1,c.x,c.y+.6);dropAt(a,r() < .5 ? 'potion' : 'kit',1+Math.floor(r()*2),c.x,c.y+.6);sfx('done');G.saveSoon = 1;}
-function dig(a,i,dt){const p = G.pl;p.digP = (p.digP || 0)+dt*(1+p.sp.dig*.15+EFF.dig)/(VEIN_TIER[a.vt[i]]*1.1);p.digT = .15;if (p.digP >= 1){p.digP = 0;a.va[i]--;a.diff.vein[i] = 1;dropAt(a,a.vt[i],1,(i%N)+.5,((i/N)|0)+.5);sfx('dig');fx('dig',(i%N)+.5,((i/N)|0)+.5,{id:a.vt[i]});if (a.va[i] <= 0) a.repaint && a.repaint(i%N,(i/N)|0);}}
+const DIG_REACH = 2.6;
+const canDig = (a,i,r = DIG_REACH) => i >= 0 && a.vt[i] && a.va[i] > 0 && !a.ent[i] && dist((i%N)+.5,((i/N)|0)+.5,G.pl.x,G.pl.y) < r;
+// 手の届く範囲で、向いている側を優先して最も近い鉱脈
+function digTarget(a){const p = G.pl, cx = Math.floor(p.x), cy = Math.floor(p.y);let b = -1, bd = 9;
+  for (let y = cy-2; y <= cy+2; y++) for (let x = cx-2; x <= cx+2; x++){if (!inb(x,y) || !canDig(a,idx(x,y),1.7)) continue;const d = dist(x+.5,y+.5,p.x+Math.cos(p.face)*.5,p.y+Math.sin(p.face)*.5);if (d < bd){bd = d;b = idx(x,y);}}
+  return b;}
+function dig(a,i,dt){const p = G.pl;if (!canDig(a,i)) return;if (p.digI !== i){p.digI = i;p.digP = 0;}
+  p.digP = (p.digP || 0)+dt*(1+p.sp.dig*.15+EFF.dig)/(VEIN_TIER[a.vt[i]]*1.1);p.digT = .15;if (p.digP < 1) return;
+  p.digP = 0;a.va[i]--;a.diff.vein[i] = 1;const x = (i%N)+.5, y = ((i/N)|0)+.5, k = Math.min(1,1.1/(dist(x,y,p.x,p.y) || 1)); // 離れた鉱脈の分も拾える位置に落とす
+  dropAt(a,a.vt[i],1,p.x+(x-p.x)*k,p.y+(y-p.y)*k);sfx('dig');fx('dig',x,y,{id:a.vt[i]});if (bagN() >= bagCap()) note('所持品がいっぱい。拠点で売るか倉庫に預けよう','bad');
+  if (a.va[i] <= 0) a.repaint && a.repaint(i%N,(i/N)|0);}
+function nearVein(a,id){let b = null, bd = 1e9;for (let i = 0; i < N*N; i++) if (a.vt[i] === id && a.va[i] > 0 && !a.ent[i]){const d = dist((i%N)+.5,((i/N)|0)+.5,G.pl.x,G.pl.y);if (d < bd){bd = d;b = [(i%N)+.5,((i/N)|0)+.5];}}return b;}
+const bagHas = id => G.inv[id] || 0, fmtN = n => Math.ceil(n).toLocaleString('ja-JP');
+// 現在の目標のヒント。場所があれば方角と距離を添える
+function questHint(touch){const q = QUESTS[G.q];if (!q) return null;const h = q.h(G,touch), a = cur(), p = G.pl;let at = null;
+  if (h.at === 'base') at = [BASE.x,BASE.y];else if (h.at === 'altar') at = [a.altar.x+.5,a.altar.y+.5];else if (h.at) at = nearVein(a,h.at);
+  if (!at) return {s:h.s};const d = dist(at[0],at[1],p.x,p.y), dir = ['東','南東','南','南西','西','北西','北','北東'][Math.round(Math.atan2(at[1]-p.y,at[0]-p.x)/(Math.PI/4)+8)%8];
+  return {s:h.s,at,w:`${h.at === 'base' ? '拠点' : h.at === 'altar' ? '祭壇' : ITEMS[h.at].n}: ${d < 3 ? 'すぐ近く' : `${dir}へ${Math.round(d)}マス`}`};}
 
 /* ---------- イベント・襲撃 ---------- */
 function startRaid(a){const f = a.ms.length;let ang = Math.random()*6.283, pos = null;for (let k = 0; k < 40 && !pos; k++){const an = ang+k*.7, x = Math.floor(BASE.x+Math.cos(an)*24), y = Math.floor(BASE.y+Math.sin(an)*24);if (inb(x,y) && !solidAt(a,x,y) && fMc[idx(x,y)] < 65535) pos = [x+.5,y+.5];}if (!pos) return false;

@@ -2,7 +2,7 @@
 /* 地形・カメラ・エフェクト・描画順。論理座標(1マス=32px)と実ピクセルは分離する */
 const cv = document.getElementById('game'), cx = cv.getContext('2d',{alpha:false});
 const cam = {x:48,y:50,z:1.7,tz:1.7,ox:0,oy:0,shake:0,free:null};let VW = 0, VH = 0, DPR = 1;
-const CFG = {quality:2,shake:1,vol:.5,flash:1,ui:1};
+const CFG = {quality:2,shake:1,vol:.5,flash:1,ui:1,hint:1};
 function resize(){DPR = Math.min(window.devicePixelRatio || 1,[1,1.5,2][CFG.quality]);VW = innerWidth;VH = innerHeight;cv.width = Math.round(VW*DPR);cv.height = Math.round(VH*DPR);cv.style.width = VW+'px';cv.style.height = VH+'px';}
 const scr = (x,y) => [(x-cam.x)*TILE*cam.z+VW/2,(y-cam.y)*TILE*cam.z+VH/2], wld = (x,y) => [(x-VW/2)/(TILE*cam.z)+cam.x,(y-VH/2)/(TILE*cam.z)+cam.y];
 

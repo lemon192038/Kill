@@ -28,10 +28,20 @@ const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
 addEventListener('keydown',e => {if (typing(e) || e.ctrlKey || e.metaKey) return;const k = e.code;if (!$('modal').hidden){if (k === 'Escape') A.mclose();return;}if (!playing) return;if (keys[k]) return;keys[k] = 1;audioOn();document.body.classList.remove('touch');
   const m = {KeyB:'build',KeyT:'research',KeyI:'bag',KeyU:'gear',KeyP:'stats',KeyM:'map',KeyJ:'book',KeyO:'set'}[k];if (m) openPanel(m);
   if (/^Digit[1-4]$/.test(k)) A.weapon(+k[5]-1);if (k === 'KeyQ') A.skill(0);if (k === 'KeyF') A.skill(1);if (k === 'KeyC') A.skill(2);if (k === 'KeyZ') A.use('potion');if (k === 'KeyX') A.use('mpotion');if (k === 'KeyV') A.use('kit');
-  if (k === 'Space'){dodge();e.preventDefault();}if (k === 'KeyR' && ui.tool && ui.tool.dir !== undefined) A.rot();else if (k === 'KeyR' && ui.sel) A.mrot();if (k === 'KeyE') doAct();if (k === 'Escape'){if (ui.tool) setTool(null);else if (ui.panel) closePanel();}if (k === 'Tab') e.preventDefault();});
-addEventListener('keyup',e => {keys[e.code] = 0;});addEventListener('blur',() => {for (const k in keys) keys[k] = 0;inp.atk = false;ptr.clear();pinch = pan = null;});
+  if (k === 'Space'){dodge();e.preventDefault();}if (k === 'KeyR' && ui.tool && ui.tool.dir !== undefined) A.rot();else if (k === 'KeyR' && ui.sel) A.mrot();if (k === 'KeyE'){if (ui.act && ui.act.k === 'dig') digDown();else doAct();}if (k === 'Escape'){if (ui.tool) setTool(null);else if (ui.panel) closePanel();}if (k === 'Tab') e.preventDefault();});
+addEventListener('keyup',e => {keys[e.code] = 0;if (e.code === 'KeyE') digUp();});addEventListener('blur',() => {for (const k in keys) keys[k] = 0;inp.atk = false;ptr.clear();pinch = pan = null;});
 function doAct(){const a = ui.act;if (!a) return;if (a.k === 'chest') openChest(cur(),a.c);if (a.k === 'altar') modal(`<h2>${MOBS[AREAS[G.cur].boss].n}を呼び出す</h2><p>強力なボスが現れる。赤い範囲は攻撃の予兆なので、踏まないように動こう。離れすぎると祭壇へ戻る。</p><div class="btns"><button data-a="mclose">やめる</button><button class="pri" data-a="mok">呼び出す</button></div>`,() => say(summonBoss(cur())));if (a.k === 'fix') say(repairEnt(cur(),a.m));if (a.k === 'base') openPanel('bag',1);}
-$('act').addEventListener('pointerdown',e => {e.preventDefault();audioOn();if (ui.act && ui.act.hold) keys.act = 1;else doAct();});for (const t of ['pointerup','pointerleave','pointercancel']) $('act').addEventListener(t,() => {keys.act = 0;});
+// 採掘: 短く押すと自動で掘り続け、もう一度押すか移動すると止まる。長押しは押している間だけ掘る
+let digAuto = -1, digT0 = 0, digWas = false;
+const digDown = () => {digWas = digAuto >= 0;digAuto = -1;digT0 = performance.now();keys.act = 1;}, digUp = () => {if (!keys.act) return;keys.act = 0;if (!digWas && performance.now()-digT0 < 400 && ui.act && ui.act.k === 'dig') digAuto = ui.act.i;};
+$('act').addEventListener('pointerdown',e => {e.preventDefault();audioOn();try{$('act').setPointerCapture(e.pointerId);}catch(_){}if (ui.act && ui.act.k === 'dig') digDown();else doAct();});for (const t of ['pointerup','pointercancel']) $('act').addEventListener(t,digUp);
+// 鉱脈は1マスより大きく見えるので、押した場所のまわりも調べる
+function veinAt(wx,wy){const a = cur(), x = Math.floor(wx), y = Math.floor(wy);let b = -1, bd = 1.3;for (let Y = y-1; Y <= y+1; Y++) for (let X = x-1; X <= x+1; X++) if (inb(X,Y) && a.vt[idx(X,Y)] && a.va[idx(X,Y)] > 0 && !a.ent[idx(X,Y)]){const d = dist(X+.5,Y+.3,wx,wy);if (d < bd){bd = d;b = idx(X,Y);}}return b;}
+function tapVein(wx,wy){const i = veinAt(wx,wy);if (i < 0) return false;if (canDig(cur(),i)) digAuto = i;else {const t = digTarget(cur());if (t >= 0 && cur().vt[t] === cur().vt[i]) digAuto = t;else note('もう少し近づくと掘れる');}return true;}
+const foeNear = r => cur().mobs.some(e => e.hp > 0 && dist(e.x,e.y,G.pl.x,G.pl.y) < r);
+function digFrame(dt){const a = cur(), t = ui.act && ui.act.k === 'dig' ? ui.act.i : -1;
+  if (digAuto >= 0){if (Math.hypot(inp.mx,inp.my) > .2 || inp.atk || ui.tool || G.pl.dead) digAuto = -1;else if (!canDig(a,digAuto)) digAuto = digTarget(a);}
+  const i = digAuto >= 0 ? digAuto : keys.act || keys.tdig ? t : -1;if (i >= 0) dig(a,i,dt);$('act').style.setProperty('--p',i >= 0 ? G.pl.digP || 0 : 0);ui.digging = digAuto >= 0;}
 const cellOf = e => wld(e.clientX,e.clientY);
 const entAt = (wx,wy) => {const x = Math.floor(wx), y = Math.floor(wy);if (!inb(x,y)) return null;const a = cur();let m = a.ent[idx(x,y)];if (!m && inb(x,y+1) && wy%1 > .55){const q = a.ent[idx(x,y+1)];if (q && !q.belt) m = q;}return m;};
 function updGhost(e){if (!ui.tool) return;const [x,y] = cellOf(e), g = ghostXY(x,y);if (ui.tool.k === 'move' && !ui.tool.m){const m = entAt(x,y);ui.ghost = m ? {x:m.x,y:m.y} : g;}else ui.ghost = g;}
@@ -42,7 +52,7 @@ cv.addEventListener('pointerdown',e => {audioOn();if (!playing) return;if (docum
   const [wx,wy] = cellOf(e), t = ui.tool;updGhost(e);
   if (t){if (t.k === 'place' && M[t.t].kind === 'belt'){ui.path = [[Math.floor(wx),Math.floor(wy)]];planPath();}else if (!touch) toolClick(wx,wy);toolBar();return;}
   mouse.x = e.clientX;mouse.y = e.clientY;const m = entAt(wx,wy), foe = cur().mobs.some(q => dist(q.x,q.y-q.r*.5,wx,wy) < q.r+.5);
-  if (!touch){if (m && !foe && !m.core){ui.sel = m;openPanel('machine',1);}else if (m && m.core && !foe) openPanel('bag',1);else {inp.atk = true;if (ui.panel === 'machine') closePanel();}}
+  if (!touch){if (m && !foe && !m.core){ui.sel = m;openPanel('machine',1);}else if (m && m.core && !foe) openPanel('bag',1);else if (!foe && !foeNear(5) && veinAt(wx,wy) >= 0 && tapVein(wx,wy)){}else {inp.atk = true;if (ui.panel === 'machine') closePanel();}}
 });
 function toolClick(wx,wy){const t = ui.tool, m = entAt(wx,wy);if (t.k === 'place'){doPlace();ui.paint = t.t;}else if (t.k === 'del') askDel({x:Math.floor(wx),y:Math.floor(wy)});else if (t.k === 'copy'){if (m) copyOf(m);}else if (t.k === 'move'){if (t.m) doPlace();else if (m && !m.core){t.m = m;t.dir = m.dir;}}toolBar();}
 cv.addEventListener('pointermove',e => {if (!playing) return;const p = ptr.get(e.pointerId);if (e.pointerType === 'mouse'){mouse = {x:e.clientX,y:e.clientY,over:true};if (performance.now()-lastTouch > 800) document.body.classList.remove('touch');}if (p){p.x = e.clientX;p.y = e.clientY;}
@@ -55,23 +65,27 @@ cv.addEventListener('pointermove',e => {if (!playing) return;const p = ptr.get(e
 });
 const upF = e => {const p = ptr.get(e.pointerId);ptr.delete(e.pointerId);if (pinch){if (ptr.size < 2) pinch = null;for (const q of ptr.values()) q.pan = 1;return;}if (pan && pan.id === e.pointerId){if (pan.mv < 5 && ui.tool) setTool(null);pan = null;return;}ui.paint = null;inp.atk = false;if (!p || !playing) return;if (p.stick) stickTo(0,0);
   if (ui.path){if (e.type === 'pointerup') commitPath();ui.path = ui.ops = null;toolBar();return;}
-  if (p.touch && e.type === 'pointerup' && !p.stick && !p.pan && Math.hypot(p.x-p.sx,p.y-p.sy) < 12){const [x,y] = wld(p.x,p.y);if (ui.tool){if (ui.tool.k !== 'place' && !(ui.tool.k === 'move' && ui.tool.m)) toolClick(x,y);return;}const m = entAt(x,y);if (m && !m.core){ui.sel = m;openPanel('machine',1);}else if (m) openPanel('bag',1);else if (ui.panel) closePanel();}};
+  if (p.touch && e.type === 'pointerup' && !p.stick && !p.pan && Math.hypot(p.x-p.sx,p.y-p.sy) < 12){const [x,y] = wld(p.x,p.y);if (ui.tool){if (ui.tool.k !== 'place' && !(ui.tool.k === 'move' && ui.tool.m)) toolClick(x,y);return;}const m = entAt(x,y);if (m && !m.core){ui.sel = m;openPanel('machine',1);}else if (m) openPanel('bag',1);else {if (ui.panel) closePanel();tapVein(x,y);}}};
 cv.addEventListener('pointerup',upF);cv.addEventListener('pointercancel',upF);cv.addEventListener('contextmenu',e => e.preventDefault());document.addEventListener('contextmenu',e => {if (!typing(e)) e.preventDefault();});
 cv.addEventListener('wheel',e => {e.preventDefault();cam.tz = clamp(cam.tz*Math.exp(-e.deltaY*.0012),.6,3);},{passive:false});for (const t of ['gesturestart','gesturechange']) document.addEventListener(t,e => e.preventDefault());document.addEventListener('dblclick',e => e.preventDefault());
 let sv = [0,0];function stickTo(x,y){const l = Math.hypot(x,y), k = l > 48 ? 48/l : 1;sv = l < 7 ? [0,0] : [x*k/48,y*k/48];$('stick').firstElementChild.style.transform = `translate(${x*k}px,${y*k}px)`;}
 {const s = $('stick');let id = null;const mv = e => {const r = s.getBoundingClientRect();stickTo(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);};s.addEventListener('pointerdown',e => {e.preventDefault();audioOn();id = e.pointerId;try{s.setPointerCapture(id);}catch(_){}mv(e);});s.addEventListener('pointermove',e => {if (e.pointerId === id) mv(e);});for (const t of ['pointerup','pointercancel']) s.addEventListener(t,e => {if (e.pointerId === id){id = null;stickTo(0,0);}});
   $('atk').innerHTML = ic('sword');$('dodge').innerHTML = ic('dash');$('atk').addEventListener('pointerdown',e => {e.preventDefault();audioOn();try{$('atk').setPointerCapture(e.pointerId);}catch(_){}keys.tatk = 1;});for (const t of ['pointerup','pointercancel']) $('atk').addEventListener(t,() => {keys.tatk = 0;});$('dodge').addEventListener('pointerdown',e => {e.preventDefault();dodge();});}
+for (const k of ['act','atk','dodge','stick']) $(k).addEventListener('touchstart',e => e.preventDefault(),{passive:false}); // iPad の長押し動作で押下が途切れるのを防ぐ
+// iPad は Mac と名乗るので、タッチ点数でも判定する。以後は最後に使った入力に合わせる
+if (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 1 && !matchMedia('(any-pointer:fine)').matches)) document.body.classList.add('touch');
+document.addEventListener('pointerdown',e => {const t = e.pointerType !== 'mouse';if (t) lastTouch = performance.now();document.body.classList.toggle('touch',t);},true);
 $('mini').addEventListener('click',() => openPanel('map'));
 function readInput(){let x = (keys.KeyD || keys.ArrowRight ? 1 : 0)-(keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0)-(keys.KeyW || keys.ArrowUp ? 1 : 0);x += sv[0];y += sv[1];inp.mx = x;inp.my = y;const p = G.pl, touch = document.body.classList.contains('touch');
   if ((x || y) && cam.free && !ui.path) cam.free = null;inp.mouse = false;
-  if (touch){inp.atk = !!keys.tatk;let b = null, bd = Math.max(5,WEAPONS[p.w].r*1.2);for (const e of cur().mobs) if (e.hp > 0){const d = dist(e.x,e.y,p.x,p.y);if (d < bd){bd = d;b = e;}}if (b && (inp.atk || p.atk)){inp.ax = b.x-p.x;inp.ay = b.y-p.y;}else if (Math.hypot(x,y) > .2){inp.ax = x;inp.ay = y;}}
+  keys.tdig = 0;if (touch){inp.atk = !!keys.tatk;let b = null, bd = Math.max(5,WEAPONS[p.w].r*1.2);for (const e of cur().mobs) if (e.hp > 0){const d = dist(e.x,e.y,p.x,p.y);if (d < bd){bd = d;b = e;}}if (b && (inp.atk || p.atk)){inp.ax = b.x-p.x;inp.ay = b.y-p.y;}else {if (Math.hypot(x,y) > .2){inp.ax = x;inp.ay = y;}if (!b && inp.atk && ui.act && ui.act.k === 'dig'){inp.atk = false;keys.tdig = 1;}}}
   else {const [wx,wy] = wld(mouse.x,mouse.y);inp.ax = wx-p.x;inp.ay = wy-(p.y-.3);}}
 /* ---------- ループ ---------- */
 let last = 0, acc = 0, hudT = 0, slow = 0;const STEP = .05;
 function frame(now){
   requestAnimationFrame(frame);let dt = Math.min(.1,(now-last)/1000 || 0);last = now;const tm = now/1000, paused = !$('modal').hidden && playing;
   if (playing && !paused){readInput();const n = Math.ceil(dt/.034);for (let i = 0; i < n; i++) plUpdate(dt/n);
-    if ((keys.KeyE || keys.act) && ui.act && ui.act.k === 'dig') dig(cur(),ui.act.i,dt);else G.pl.digP = 0;
+    digFrame(dt);
     acc += dt;let k = 0;while (acc >= STEP && k++ < 4){tickSim(STEP);acc -= STEP;}if (acc > STEP) acc = 0;fxTick(dt);factoryHum(dt);
     lastSave += dt;if (lastSave > 45 || (G.saveSoon && lastSave > 2)){G.saveSoon = 0;const w = save();if (w && !ui.warned){ui.warned = 1;note(w,'bad');}}
     if (G.q === QUESTS.length && G.won === 1){G.won = 2;modal('<h2>世界生産網が完成した</h2><p>三つのエリアが次元転送でつながり、開拓地はひとつの巨大な工場になった。このまま工場を育て続けられる。</p><div class="btns"><button class="pri" data-a="mclose">続ける</button></div>');}
