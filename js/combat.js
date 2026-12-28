@@ -236,10 +236,15 @@ function dig(a,i,dt){const p = G.pl;if (!canDig(a,i)) return;if (p.digI !== i){p
 function nearVein(a,id){let b = null, bd = 1e9;for (let i = 0; i < N*N; i++) if (a.vt[i] === id && a.va[i] > 0 && !a.ent[i]){const d = dist((i%N)+.5,((i/N)|0)+.5,G.pl.x,G.pl.y);if (d < bd){bd = d;b = [(i%N)+.5,((i/N)|0)+.5];}}return b;}
 const bagHas = id => G.inv[id] || 0, fmtN = n => Math.ceil(n).toLocaleString('ja-JP');
 // 現在の目標のヒント。場所があれば方角と距離を添える
-function questHint(touch){const q = QUESTS[G.q];if (!q) return null;const h = q.h(G,touch), a = cur(), p = G.pl;let at = null;
+// つなぎ方の間違いを見つけたら、目標のヒントより先に知らせる
+function fixHint(a){
+  for (const m of a.ms) if (m.hp > 0 && findTurn(a,m) >= 0) return {s:`${m.d.n}の矢印が搬送路のほうを向いていない。${m.d.n}を押して「搬送路に向ける」を押そう。`,xy:[m.x+m.d.s/2,m.y+m.d.s/2],n:m.d.n};
+  for (const c of a.belts){const e = deadEnd(a,c);if (e) return {s:e.core ? '拠点は搬送路の荷物を受け取れない。搬送路の終点を少し消し、そこに小型倉庫か売却装置を置こう。' : e.d.ins || e.d.kind === 'store' ? `${e.d.n}のこの面からは荷物が入らない。${e.d.n}を押して「回転」し、矢印を搬送路と別の向きにしよう。` : `${e.d.n}は搬送路の荷物を受け取れない。搬送路の行き先を変えよう。`,xy:[c.x+.5,c.y+.5],n:'搬送路の終点'};}
+  return null;}
+function questHint(touch){const q = QUESTS[G.q], a = cur(), p = G.pl, x = fixHint(a);if (!q && !x) return null;const h = x || q.h(G,touch);let at = x ? x.xy : null;
   if (h.at === 'base') at = [BASE.x,BASE.y];else if (h.at === 'altar') at = [a.altar.x+.5,a.altar.y+.5];else if (h.at) at = nearVein(a,h.at);
   if (!at) return {s:h.s};const d = dist(at[0],at[1],p.x,p.y), dir = ['東','南東','南','南西','西','北西','北','北東'][Math.round(Math.atan2(at[1]-p.y,at[0]-p.x)/(Math.PI/4)+8)%8];
-  return {s:h.s,at,w:`${h.at === 'base' ? '拠点' : h.at === 'altar' ? '祭壇' : ITEMS[h.at].n}: ${d < 3 ? 'すぐ近く' : `${dir}へ${Math.round(d)}マス`}`};}
+  return {s:h.s,at,w:`${x ? x.n : h.at === 'base' ? '拠点' : h.at === 'altar' ? '祭壇' : ITEMS[h.at].n}: ${d < 3 ? 'すぐ近く' : `${dir}へ${Math.round(d)}マス`}`};}
 
 /* ---------- イベント・襲撃 ---------- */
 function startRaid(a){const f = a.ms.length;let ang = Math.random()*6.283, pos = null;for (let k = 0; k < 40 && !pos; k++){const an = ang+k*.7, x = Math.floor(BASE.x+Math.cos(an)*24), y = Math.floor(BASE.y+Math.sin(an)*24);if (inb(x,y) && !solidAt(a,x,y) && fMc[idx(x,y)] < 65535) pos = [x+.5,y+.5];}if (!pos) return false;

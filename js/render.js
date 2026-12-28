@@ -175,6 +175,7 @@ function render(al,dt,tm){
   for (const s of a.shots) if (vis(s.x,s.y,1)) drawShot(c,s,al);
   drawFx(c);
   if (ui.over) ui.over(c,1);
+  if (cam.z > .55) for (const b of a.belts) if (vis(b.x,b.y,1) && deadEnd(a,b)) badge(c,(b.x+.5)*TILE,(b.y+.5)*TILE-6,'output_blocked');
   for (const t of TX){const k = t.t/.8, X = t.x*TILE, Y = (t.y-k*.9)*TILE;c.globalAlpha = Math.min(1,(1-k)*2.5);c.font = '700 11px "Noto Sans JP",sans-serif';c.textAlign = 'center';c.lineWidth = 3;c.strokeStyle = '#1d1f21';c.strokeText(t.s,X,Y);c.fillStyle = t.c;c.fillText(t.s,X,Y);if (t.id) put(c,smallItem(t.id),X-15,Y-4);}c.globalAlpha = 1;
 }
 function smoke(x,y,k,tm,s = 1){for (let i = 0; i < 4; i++){const q = ((tm*.35+i/4)%1), X = (x+q*.35+Math.sin(tm+i*2)*.05)*TILE, Y = (y-q*1.1)*TILE;cx.fillStyle = `rgba(120,116,110,${.22*(1-q)*Math.min(1,q*6)})`;cx.beginPath();cx.arc(X,Y,(2.4+q*6)*s,0,7);cx.fill();}}

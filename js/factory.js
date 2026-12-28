@@ -203,13 +203,21 @@ function stepBelts(a,dt){
 }
 function readyIdx(s,op){if (s.d.kind !== 'cross') return s.items[0].out === op && s.items[0].p >= 1-1e-6 ? 0 : -1;return s.items.findIndex(i => i.out === op && i.p >= 1-1e-6);}
 function pickOut(m){if (m.d.kind === 'store'){if (!m.set.emit) return null;if (m.set.only) return m.out[m.set.only] ? m.set.only : null;}if (m.d.kind === 'transfer' && m.set.mode === 'send') return null;for (const k in m.out) return k;return null;}
+// 搬出先がない設備を、隣の搬送路や設備へつながる向きに直せるなら、その向きを返す(なければ -1)
+function findTurn(a,m){if (m.belt || m.core || !m.d.out || m.d.kind === 'store' || m.outBelt || m.tgt) return -1;
+  for (const belt of [true,false]) for (const k of [1,3,2]){const dir = (m.dir+k)%4, [X,Y] = outCell({d:m.d,x:m.x,y:m.y,dir}), e = inb(X,Y) ? a.ent[idx(X,Y)] : null;if (!e || e === m || e.core) continue;if (belt ? e.belt && takesFrom(e,(dir+2)%4) : ['store','sell'].includes(e.d.kind) && sideAccept(e,X-DX[dir],Y-DY[dir])) return dir;}
+  return -1;}
+// 搬送路の終点が荷物を渡せない相手に当たっているとき、その相手を返す
+function deadEnd(a,c){if (!c.belt || c.d.kind !== 'belt' || c.tg[c.dir]) return null;const X = c.x+DX[c.dir], Y = c.y+DY[c.dir], e = inb(X,Y) ? a.ent[idx(X,Y)] : null;return e && !e.belt ? e : null;}
+function outWhy(m){return m.outBelt || m.tgt ? '搬出先が満杯で送り出せない。' : findTurn(cur(),m) >= 0 ? '矢印の向きが搬送路に合っていない。「搬送路に向ける」で直せる。' : '矢印の先に搬送路や設備がつながっていない。';}
 function beltWhy(c){
   if (c.hp <= 0) return ['故障','壊れている。修理が必要。'];
   if (!c.pow) return ['電力不足','電力網につながっていないか、発電量が足りない。'];
   const it = c.items[0];if (!it) return ['待機中','運ぶ資源を待っている。'];
   if (c.blk < .6) return ['稼働中','資源を運んでいる。'];
   const o = it.out < 0 ? c.dir : it.out, X = c.x+DX[o], Y = c.y+DY[o], e = inb(X,Y) ? cur().ent[idx(X,Y)] : null;
-  if (!e || e.core) return ['出力待ち','先に続く搬送路や設備がない。'];
+  if (e && e.core) return ['出力待ち','拠点は搬送路の荷物を受け取れない。手前に倉庫か売却装置を置こう。'];
+  if (!e) return ['出力待ち','先に続く搬送路や設備がない。'];
   if (!c.tg[o]) return ['出力待ち',e.belt ? '先の搬送路が逆向きのため流せない。' : `${e.d.n}のこの面には入力口がない。`];
   let p = c, n = 0;const seen = new Set();while (p && p.belt && !seen.has(p)){seen.add(p);n++;p = p.tg[p.items[0] ? (p.items[0].out < 0 ? p.dir : p.items[0].out) : p.dir];}
   if (p === c && p.belt) return ['出力待ち',`循環路(${n}マス)が満杯で動けない。一部を取り出す必要がある。`];
@@ -296,8 +304,8 @@ function pre(a,m){ // 稼働したいかを判定
   if (!m.on) return set(m,'disabled','手動で停止している。');
   switch (k){
     case 'mine':{if (m.vein === undefined || m.vein === null || m.chk-- <= 0){m.vein = veinUnder(a,m);m.chk = 50;}if (!m.vein || m.vein.n <= 0) return set(m,'input_missing','鉱脈を掘り尽くした。別の鉱脈へ移そう。');
-      if (sum(m.out) >= m.cap) return set(m,'output_blocked',m.outBelt || m.tgt ? '搬出先が満杯で送り出せない。' : '正面の排出口に搬送路や設備がつながっていない。');m.want = true;return;}
-    case 'proc':{const r = RECIPES[m.rec];if (!m.busy){if (sum(m.out) >= m.cap) return set(m,'output_blocked',m.outBelt || m.tgt ? '搬出先が満杯で送り出せない。' : '正面の排出口に搬送路や設備がつながっていない。');
+      if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));m.want = true;return;}
+    case 'proc':{const r = RECIPES[m.rec];if (!m.busy){if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));
       for (const i in r.i) if ((m.inp[i] || 0) < r.i[i]) return set(m,'input_missing',`${ITEMS[i].n}があと${r.i[i]-(m.inp[i] || 0)}個必要。`);}m.want = true;return;}
     case 'sell':for (const s of m.adj) if (sellPick(m,s.out,true)){m.want = true;return;}if (sum(m.inp)){m.want = true;return;}return set(m,'idle','売却できる資源を待っている。');
     case 'gen':case 'mgen':if (m.fuel <= 0 && !sum(m.inp)) return set(m,'input_missing',`燃料がない(${Object.keys(m.d.fuel).map(i => ITEMS[i].n).join('・')})。`);return set(m,(m.load || 0) > .01 ? 'working' : 'idle',(m.load || 0) > .01 ? `負荷 ${Math.round(m.load*100)}% で発電中。` : '需要を待っている。');
