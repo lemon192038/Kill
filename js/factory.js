@@ -63,7 +63,7 @@ function canPlace(a,t,x,y,dir,ignore){
   for (let Y = y; Y < y+s; Y++) for (let X = x; X < x+s; X++){
     if (!inb(X,Y)) return 'エリアの外には置けない';const i = idx(X,Y), tr = a.ter[i], o = a.obj[i];
     if (d.kind === 'found'){if (tr !== d.on) return d.on === 3 ? '水場にだけ敷ける' : '溶岩にだけ敷ける';if (a.fnd[i]) return 'すでに基礎がある';continue;}
-    if (o) return o === O_TREE ? '木が邪魔。撤去モードで伐採できる' : o === O_ROCK ? '岩が邪魔。撤去モードで除去できる' : 'ここには置けない';
+    if (o && !(d.clear && (o === O_TREE || o === O_ROCK))) return o === O_TREE ? '木が邪魔。撤去モードで伐採できる' : o === O_ROCK ? '岩が邪魔。撤去モードで除去できる' : 'ここには置けない';
     if ((tr === T_WATER || tr === T_LAVA) && !a.fnd[i]) return tr === T_WATER ? '水場には水上基礎が必要' : '溶岩には耐熱基礎が必要';
     if (tr === T_FLOOR) return '遺跡の床には設置できない';
     if (tr === T_ROCK && !ROCK_OK[d.kind]) return '岩場では整地が必要。撤去モードで整地できる';
@@ -100,6 +100,9 @@ function detach(a,m){
   const l = m.belt ? a.belts : a.ms, i = l.indexOf(m);if (i >= 0) l.splice(i,1);relink(a,m.x,m.y,m.d.s);a.dirty = true;
 }
 // 設置。費用を払い、同じマスの旧搬送路は差し替える。
+// 大きな建物の敷地を片づける。木材・石材は所持品へ、入りきらない分と落ちていた物はプレイヤーの足元へ
+function clearArea(a,d,x,y){if (!d.clear) return;for (let Y = y; Y < y+d.s; Y++) for (let X = x; X < x+d.s; X++){const i = idx(X,Y), o = a.obj[i];if (o !== O_TREE && o !== O_ROCK) continue;a.obj[i] = 0;a.diff.obj[i] = 0;a.repaint && a.repaint(X,Y);const id = o === O_TREE ? 'wood' : 'stone', n = o === O_TREE ? 3 : 4;dropAt(a,id,n-give(id,n),G.pl.x,G.pl.y);}
+  for (const q of a.drops) if (q.x >= x && q.x < x+d.s && q.y >= y && q.y < y+d.s){q.x = G.pl.x;q.y = G.pl.y;}}
 function build(a,t,x,y,dir,free){
   const d = M[t], why = canPlace(a,t,x,y,dir);if (why) return why;
   const old = a.ent[idx(x,y)];
@@ -107,7 +110,7 @@ function build(a,t,x,y,dir,free){
   const ref = refOf(d,old);
   if (!free){if (G.money + ref < d.p) return `資金が${fmt(d.p-ref-G.money)}足りない`;const l = lackOf(d.mat);if (l) return l;pay(d.p-ref);consume(d.mat);}
   if (d.kind === 'found'){a.fnd[idx(x,y)] = d.on === 3 ? 1 : 2;a.repaint && a.repaint(x,y);return null;}
-  const m = mkEnt(t,x,y,dir);
+  clearArea(a,d,x,y);const m = mkEnt(t,x,y,dir);
   if (old && old.belt){m.items = old.items.slice(0,d.cap);for (const it of old.items.slice(d.cap)) dropAt(a,it.id,1,x+.5,y+.5);if (d.kind !== 'belt') for (const it of m.items){it.out = -1;if (d.kind === 'cross') it.out = (it.from+2)%4;}else for (const it of m.items){it.out = dir;if (it.from === dir) it.from = (dir+2)%4;}detach(a,old);}
   else if (swaps(d,old)) detach(a,old);
   attach(a,m);return null;
@@ -122,7 +125,7 @@ function demolish(a,m,rate = .75){
   if (rate === 1) for (const k in m.d.mat || {}){const g = give(k,m.d.mat[k]);dropAt(a,k,m.d.mat[k]-g,m.x+.5,m.y+.5);}
   detach(a,m);return null;
 }
-function moveEnt(a,m,x,y,dir){const why = canPlace(a,m.t,x,y,dir,m);if (why) return why;detach(a,m);m.x = x;m.y = y;const dd = (dir - m.dir + 4) % 4;m.dir = dir;if (m.belt) for (const it of m.items){it.from = (it.from+dd)%4;if (it.out >= 0) it.out = (it.out+dd)%4;}attach(a,m);return null;}
+function moveEnt(a,m,x,y,dir){const why = canPlace(a,m.t,x,y,dir,m);if (why) return why;detach(a,m);clearArea(a,m.d,x,y);m.x = x;m.y = y;const dd = (dir - m.dir + 4) % 4;m.dir = dir;if (m.belt) for (const it of m.items){it.from = (it.from+dd)%4;if (it.out >= 0) it.out = (it.out+dd)%4;}attach(a,m);return null;}
 function clearCell(a,x,y){ // 伐採・岩石除去・整地
   const i = idx(x,y), o = a.obj[i];
   if (o === O_TREE || o === O_ROCK){a.obj[i] = 0;a.diff.obj[i] = 0;dropAt(a,o === O_TREE ? 'wood' : 'stone',o === O_TREE ? 3 : 4,x+.5,y+.5);a.repaint && a.repaint(x,y);return null;}
@@ -305,6 +308,10 @@ function mAccept(m,id){
   if (k === 'transfer') return m.set.mode === 'send' && sum(i) < m.cap;
   return false;
 }
+// 中央倉庫: 近くにいるプレイヤーの手作業だけで出し入れする。戻り値は動かした数
+function depotWhy(m){const p = G.pl, s = m.d.s, dx = Math.max(m.x-p.x,0,p.x-m.x-s), dy = Math.max(m.y-p.y,0,p.y-m.y-s);return p.dead ? '倒れている間は出し入れできない' : m.hp <= 0 ? '壊れている。修理すると出し入れできる' : !cur().ms.includes(m) || Math.hypot(dx,dy) > 2 ? 'もっと近づくと出し入れできる' : null;}
+function depotPut(m,id,n){if (depotWhy(m)) return 0;const g = take(G.inv,id,Math.max(0,Math.min(n,m.cap-sum(m.out))));if (g) add1(m.out,id,g);return g;}
+function depotTake(m,id,n){if (depotWhy(m)) return 0;const g = give(id,Math.min(n,m.out[id] || 0));take(m.out,id,g);return g;}
 function insert(m,id,n = 1){const o = m.d.kind === 'store' ? m.out : m.inp;o[id] = (o[id] || 0) + n;}
 const DEF_RULE = {on:true,keep:0,max:0,pr:0};
 const sellRule = (m,id) => m.set.rule[id] || m.set.rule[baseOf(id)] || DEF_RULE;
@@ -326,6 +333,7 @@ function pre(a,m){ // 稼働したいかを判定
     case 'batt':return set(m,m.store > 1 ? 'working' : 'idle',m.store > 1 ? '電力をためている。' : '余剰電力を待っている。');
     case 'relay':case 'mrelay':return set(m,'working','範囲内の設備をつないでいる。');
     case 'wall':return set(m,'idle','');
+    case 'depot':return set(m,'working','手作業で出し入れする倉庫。');
     case 'store':return set(m,sum(m.out) >= m.cap ? 'output_blocked' : 'working',sum(m.out) >= m.cap ? '容量がいっぱい。' : '');
     case 'turret':m.tg = pickTarget(a,m);if (!m.tg) return set(m,'idle','射程内に敵がいない。');m.want = true;return;
     case 'repair':m.job = null;for (const e of a.ms) if (e.hp < e.mhp && e !== m && near(m,e,m.rng) && (!m.job || e.hp/e.mhp < m.job.hp/m.job.mhp)) m.job = e;if (!m.job) for (const e of a.belts) if (e.hp < e.mhp && near(m,e,m.rng)){m.job = e;break;}

@@ -151,7 +151,7 @@ function render(al,dt,tm){
   for (const d of a.drops){if (!vis(d.x,d.y,1)) continue;const X = d.x*TILE, Y = d.y*TILE, z = d.z*TILE;c.fillStyle = 'rgba(12,10,8,.4)';c.beginPath();c.ellipse(X+1,Y+4,7,3.4,0,0,7);c.fill();c.strokeStyle = 'rgba(240,232,212,.45)';c.lineWidth = .9;c.beginPath();c.ellipse(X,Y+3.6,8.4,4.4,0,0,7);c.stroke();const s = itemSpr(d.id);c.drawImage(s.c,X-8.5,Y-9-z,17,17);if (d.n > 1 && cam.z > 1){c.font = '700 8px "Noto Sans JP",sans-serif';c.textAlign = 'left';c.lineWidth = 2.4;c.strokeStyle = '#1d1f21';c.strokeText(d.n,X+4,Y+7);c.fillStyle = '#f0e8d4';c.fillText(d.n,X+4,Y+7);}}
   // 高さのあるものは足元の順に描く
   L.push([BASE.y+.95,4]);L.push([a.altar.y+1,5]);for (const q of a.chests) if (vis(q.x,q.y,1)) L.push([q.y+.2,6,q]);
-  for (const m of a.ms) if (vis(m.x+1,m.y+1,2)) L.push([m.y+m.d.s-.1,7,m]);
+  for (const m of a.ms) if (vis(m.x+m.d.s/2,m.y+m.d.s/2,m.d.s/2+1)) L.push([m.y+m.d.s-.1,7,m]);
   for (const e of a.mobs) if (vis(e.x,e.y,3)) L.push([e.y,8,e]);for (const g of a.gol) L.push([g.y,9,g]);for (const d of a.deco) L.push([d.y,10,d]);L.push([p.y,11]);
   L.sort((u,v) => u[0]-v[0]);
   for (const o of L){switch (o[1]){

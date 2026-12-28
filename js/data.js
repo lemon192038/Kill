@@ -131,6 +131,7 @@ const M = {
   synth:{n:'魔導合成機',cat:'proc',kind:'proc',s:3,p:16000,mat:{steel:10,gear:5},e:25,mn:4,hp:500,cap:8,ins:[1,2,3],out:1,pr:2,slots:3,res:'g4',d:'魔力を使って高度な部品を合成する。'},
   storage_s:{n:'小型倉庫',cat:'store',kind:'store',s:2,p:800,e:0,hp:350,cap:200,ins:[1,2,3],out:1,pr:3,slots:1,d:'200個まで保管。正面から搬出できる。'},
   storage_l:{n:'大型倉庫',cat:'store',kind:'store',s:3,p:4000,mat:{iron:10},e:0,hp:900,cap:2000,ins:[1,2,3],out:1,pr:3,slots:1,res:'e2',d:'2000個まで保管。'},
+  depot:{n:'中央倉庫',cat:'store',kind:'depot',s:8,p:12000,mat:{iron:120,copper:60},hp:6000,cap:100000,pr:3,clear:1,res:'k1',d:'10万個入る巨大な倉庫。近くに立ち、手作業で出し入れする。搬送路や設備とはつながらず、中の資源は建築や研究に自動では使われない。建てる場所の木と岩は片づく。'},
   seller:{n:'売却装置',cat:'store',kind:'sell',s:2,p:1000,e:5,hp:250,cap:20,ins:[0,1,2,3],pr:3,slots:2,rate:2,res:'e1',d:'搬送路や隣接する倉庫から受け取り、設定に従って売却する。'},
   steam:{n:'蒸気発電機',cat:'power',kind:'gen',s:2,p:600,gen:40,fuel:FUEL,hp:250,cap:10,range:4,ins:[0,1,2,3],pr:3,slots:1,d:'石炭や木材で発電。周囲4マスへ直接給電する。'},
   managen:{n:'魔石発電機',cat:'power',kind:'gen',s:2,p:4500,mat:{copper:10},gen:120,fuel:MFUEL,hp:300,cap:10,range:5,ins:[0,1,2,3],pr:3,slots:1,res:'g2',d:'魔石で発電。赤魔石と紫魔石の効率が良い。'},
@@ -163,7 +164,7 @@ const M = {
 };
 const BELT_BASE = 1.6; // 通常搬送路の速度(マス/秒)
 const BELTISH = {belt:1,split:1,merge:1,sort:1,cross:1};
-const ROCK_OK = {mine:1,belt:1,split:1,merge:1,sort:1,cross:1,turret:1,wall:1,relay:1,mrelay:1,gen:1,sensor:1,repair:1};
+const ROCK_OK = {depot:1,mine:1,belt:1,split:1,merge:1,sort:1,cross:1,turret:1,wall:1,relay:1,mrelay:1,gen:1,sensor:1,repair:1};
 const PRI_N = ['防衛','採掘','加工','補助'];
 const ST_N = {idle:'待機中',working:'稼働中',output_blocked:'出力待ち',input_missing:'資源不足',power_missing:'電力不足',mana_missing:'魔力不足',broken:'故障',disabled:'停止中'};
 const MAX_LV = 5;

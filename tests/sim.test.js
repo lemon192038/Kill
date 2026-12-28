@@ -63,6 +63,13 @@ const total = (a,id) => {let n = 0;for (const m of [...a.ms,...a.belts]) n += nO
  r = T('thorn',HUNT_Q,0,'wall');ok('W-5','遠距離の魔物の弾を壁が防ぐ',r.first==='wall',r);}
 {const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.pl.x = 30.5;G.pl.y = 30.5;inp.mx = 1;for (let i = 0; i < 60; i++) plUpdate(.03);const x1 = G.pl.x;hurtEnt(a,a.ent[idx(31,30)],1e5);for (let i = 0; i < 60; i++) plUpdate(.03);inp.mx = 0;ok('W-6','プレイヤーも通れず、壊れると通れる',x1<31&&G.pl.x>32,[x1,G.pl.x]);
  fields(a);G.pl.x = 40.5;const P0 = P(a,'storage_s',60,60,0);for (let i = 0; i < 6; i++) for (const [x,y] of [[58+i,58],[58+i,63],[58,58+i],[63,58+i]]) if (!a.ent[idx(x,y)]) P(a,'wall',x,y);fields(a);ok('W-7','全部囲っても襲撃は起きる',!!startRaid(a));}
+// ---- 中央倉庫
+{const a = arena();a.obj[idx(22,22)] = O_TREE;a.obj[idx(25,25)] = O_ROCK;G.money = 20000;G.inv = {iron:119,copper:60};const w0 = build(a,'depot',20,20,0);G.inv.iron = 120;G.pl.x = 40.5;G.pl.y = 24;const w1 = build(a,'depot',20,20,0), m = a.ent[idx(27,27)];
+ ok('D-1','資金と精錬した金属で8×8に建ち、木と岩は片づく',!!w0&&!w1&&m&&m.t==='depot'&&G.money===8000&&!G.inv.iron&&!G.inv.copper&&!a.obj[idx(22,22)]&&G.inv.wood>0,[w0,w1,G.money,G.inv]);
+ G.inv = {blue:200,'iron+1':30};const far = depotPut(m,'blue',10);G.pl.x = 29;const n1 = depotPut(m,'blue',1e9)+depotPut(m,'iron+1',10);m.out.blue += 1e6;const over = depotPut(m,'iron+1',10);m.out.blue = 5000;const got = depotTake(m,'blue',1e9);
+ ok('D-2','近くでだけ、容量と所持枠の範囲で出し入れできる',far===0&&n1===210&&over===0&&got===bagCap()-20&&m.out.blue===5000-got&&bagN()===bagCap(),[far,n1,over,got]);
+ line(a,17,23,3,1);const s = a.ent[idx(17,23)];pushItem(s,'blue',3,0);line(a,28,23,3,1);const b4 = m.out.blue;run(8);ok('D-3','搬送路では出し入れできない',m.out.blue===b4&&a.belts.reduce((n,c) => n+c.items.length,0)===1);
+ G.inv = {};m.out = {iron:500};ok('D-4','中の資源は建築に自動で使われない',!!lackOf({iron:1}));loadData(JSON.parse(JSON.stringify(saveData())));const q = cur().ent[idx(24,24)];ok('D-5','保存しても中身が残る',q.t==='depot'&&q.out.iron===500&&q.cap===100000);}
 // ---- 門
 {const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.money = 1000;const w = build(a,'gate',31,30,0), g = a.ent[idx(31,30)];
  ok('G-1','柵の上に置くと門に差し替わる',!w&&g.t==='gate'&&G.money===1000-80+15&&a.ms.filter(m => m.x===31&&m.y===30).length===1&&!!canPlace(a,'fence',31,30,0)&&!!canPlace(a,'gate',31,30,0),[w,G.money]);
