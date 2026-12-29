@@ -244,9 +244,8 @@ function digTarget(a){const p = G.pl, cx = Math.floor(p.x), cy = Math.floor(p.y)
   return b;}
 function dig(a,i,dt){const p = G.pl;if (!canDig(a,i)) return;if (p.digI !== i){p.digI = i;p.digP = 0;}
   p.digP = (p.digP || 0)+dt*(1+p.sp.dig*.15+EFF.dig)/(VEIN_TIER[a.vt[i]]*1.1);p.digT = .15;if (p.digP < 1) return;
-  p.digP = 0;a.va[i]--;a.diff.vein[i] = 1;const x = (i%N)+.5, y = ((i/N)|0)+.5, k = Math.min(1,1.1/(dist(x,y,p.x,p.y) || 1)); // 離れた鉱脈の分も拾える位置に落とす
-  dropAt(a,qid(a.vt[i],rollQ(.05+p.sp.dig*.03)),1,p.x+(x-p.x)*k,p.y+(y-p.y)*k);sfx('dig');fx('dig',x,y,{id:a.vt[i]});if (bagN() >= bagCap()) note('所持品がいっぱい。拠点で売るか倉庫に預けよう','bad');
-  if (a.va[i] <= 0) a.repaint && a.repaint(i%N,(i/N)|0);}
+  p.digP = 0;const x = (i%N)+.5, y = ((i/N)|0)+.5, k = Math.min(1,1.1/(dist(x,y,p.x,p.y) || 1)); // 離れた鉱脈の分も拾える位置に落とす
+  dropAt(a,qid(a.vt[i],rollQ(.05+p.sp.dig*.03+EFF.fine)),1,p.x+(x-p.x)*k,p.y+(y-p.y)*k);sfx('dig');fx('dig',x,y,{id:a.vt[i]});if (bagN() >= bagCap()) note('所持品がいっぱい。拠点で売るか倉庫に預けよう','bad');}
 function nearVein(a,id){let b = null, bd = 1e9;for (let i = 0; i < N*N; i++) if (a.vt[i] === id && a.va[i] > 0 && !a.ent[i]){const d = dist((i%N)+.5,((i/N)|0)+.5,G.pl.x,G.pl.y);if (d < bd){bd = d;b = [(i%N)+.5,((i/N)|0)+.5];}}return b;}
 const bagHas = id => nOf(G.inv,id), fmtN = n => Math.ceil(n).toLocaleString('ja-JP');
 // 現在の目標のヒント。場所があれば方角と距離を添える
@@ -266,8 +265,8 @@ function startRaid(a){const f = works(a);let ang = Math.random()*6.283, pos = nu
   const n = clamp(3+Math.floor(f/4)+(G.st.raids || 0),3,22), ps = pool(a.i);for (let k = 0; k < n; k++){const t = ps[weighted([.4,.22,.08,.18,.12])];a.mobs.push(mkMob(t,pos[0]+(Math.random()-.5)*3,pos[1]+(Math.random()-.5)*3,{raid:1}));}G.st.raids = (G.st.raids || 0)+1;return pos;}
 function startEvent(id){const a = cur();let pos = null;
   if (id === 'raid'){fields(a);pos = startRaid(a);if (!pos) return;sfx('alarm');}
-  if (id === 'meteor'){for (let k = 0; k < 60; k++){const x = Math.floor(G.pl.x+(Math.random()-.5)*24), y = Math.floor(G.pl.y+(Math.random()-.5)*24);if (!inb(x,y) || x < 6 || y < 6 || x > N-7 || y > N-7) continue;let ok = 1;for (let Y = y-1; Y <= y+1; Y++) for (let X = x-1; X <= x+1; X++){const i = idx(X,Y);if (a.ent[i] || a.obj[i] || a.vt[i] || a.ter[i] === a.liq || a.ter[i] === T_FLOOR) ok = 0;}if (!ok) continue;
-    const v = ['green','ice','purple'][a.i];for (let Y = y-1; Y <= y+1; Y++) for (let X = x-1; X <= x+1; X++) if (Math.abs(X-x)+Math.abs(Y-y) < 2){const i = idx(X,Y);a.vt[i] = v;a.va[i] = 60;a.diff.vein[i] = 1;a.ter[i] = T_SOIL;a.diff.ter[i] = T_SOIL;}a.repaint && a.repaint(x,y);pos = [x+.5,y+.5];fx('meteor',x+.5,y+.5);setT(a,.9,() => fx('slam',x+.5,y+.5,{k:'c',r:2,big:1,el:'fire'}));break;}if (!pos) return;}
+  if (id === 'meteor'){for (let k = 0; k < 60; k++){const x = Math.floor(G.pl.x+(Math.random()-.5)*24), y = Math.floor(G.pl.y+(Math.random()-.5)*24);if (!inb(x,y) || x < 6 || y < 6 || x > N-7 || y > N-7) continue;let ok = 1;for (let Y = y-1; Y <= y+1; Y++) for (let X = x-1; X <= x+1; X++){const i = idx(X,Y);if (a.ent[i] || a.obj[i] || a.vt[i] || a.ter[i] === a.liq || a.ter[i] === T_FLOOR) ok = 0;}if (!ok || fPx[idx(x,y)] === 65535) continue;
+    pos = [x+.5,y+.5];fx('meteor',x+.5,y+.5);setT(a,.9,() => {fx('slam',x+.5,y+.5,{k:'c',r:2,big:1,el:'fire'});for (let q = 0; q < 10; q++) dropAt(a,'green',10,x+.5+Math.cos(q*.628)*.9,y+.5+Math.sin(q*.628)*.9);});break;}if (!pos) return;}
   G.ev = {id,t:EVENTS[id].t,pos};note(`${EVENTS[id].n}: ${EVENTS[id].d}`,id === 'raid' ? 'bad' : 'good',pos ? {x:pos[0],y:pos[1]} : null);}
 function eventTick(dt){if (G.ev){G.ev.t -= dt;if (G.ev.id === 'raid' && !cur().mobs.some(m => m.raid)){note('襲撃を退けた','good');const g = 100*(1+(G.st.raids || 1))*[1,4,15][G.cur];earn(g);G.st.repelled = (G.st.repelled || 0)+1;G.ev = null;}else if (G.ev.t <= 0) G.ev = null;return;}
   G.evT -= dt;if (G.evT <= 0){G.evT = 150+Math.random()*90;const o = ['meteor','trader','bounty'];if (works(cur()) >= 6) o.push('raid','raid');if (G.areas.some(a => a.ms.some(m => m.t === 'manafurnace'))) o.push('storm');if (!cur().bossOn) startEvent(o[Math.floor(Math.random()*o.length)]);}}
@@ -321,7 +320,7 @@ function saveData(){
 function loadData(g){
   const n = blank(g.seed);G = {...n,...g,st:{...n.st,...g.st},pl:{...n.pl,...g.pl,sp:{...n.pl.sp,...g.pl.sp}}};delete G.A;G.areas = [];uid = 1;
   g.A.forEach((o,i) => {const a = genArea(i,g.seed);addCore(a);G.areas.push(a);
-    for (const j of o.obj){a.obj[j] = 0;a.diff.obj[j] = 0;}for (const j in o.ter){a.ter[j] = o.ter[j];a.diff.ter[j] = o.ter[j];}for (const [j,t,v] of o.vein){a.vt[j] = t;a.va[j] = v;a.diff.vein[j] = 1;}for (const [j,f] of o.fnd) a.fnd[j] = f;o.chests.forEach((c,k) => a.chests[k] && (a.chests[k].o = c));a.raidT = o.raidT;
+    for (const j of o.obj){a.obj[j] = 0;a.diff.obj[j] = 0;}for (const j in o.ter){a.ter[j] = o.ter[j];a.diff.ter[j] = o.ter[j];}for (const [j,t,v] of o.vein){a.vt[j] = t;a.va[j] = v > 0 ? v : a.va[j] || 60;a.diff.vein[j] = 1;}for (const [j,f] of o.fnd) a.fnd[j] = f;o.chests.forEach((c,k) => a.chests[k] && (a.chests[k].o = c));a.raidT = o.raidT;
     const s = o.seen.replace(/z(\w+)\./g,(_,n) => '0'.repeat(parseInt(n,36))).replace(/y(\w+)\./g,(_,n) => 'f'.repeat(parseInt(n,36)));for (let q = 0; q < s.length; q++){const b = parseInt(s[q],16);for (let w = 0; w < 4; w++) a.seen[q*4+w] = b>>(3-w)&1;}
     for (const d of o.drops) a.drops.push({id:d[0],n:d[1],x:d[2],y:d[3],z:0,vx:0,vy:0,vz:0,age:1});
     const put = m => {for (let y = m.y; y < m.y+m.d.s; y++) for (let x = m.x; x < m.x+m.d.s; x++) a.ent[idx(x,y)] = m;(m.belt ? a.belts : a.ms).push(m);};

@@ -10,7 +10,7 @@ const beltCnt = () => G.areas.reduce((s,a) => s + a.belts.length, 0);
 /* ---------- 効果の集計 ---------- */
 function eff(k){let v = 0;for (const id in G.res) v += RESEARCH[id].eff[k] || 0;const p = G.pl;for (const s of ['armor','charm']){const g = GEAR[p.eq[s]];if (g) v += g.eff[k] || 0;}return v;}
 let EFF = {};
-function recalc(){for (const k of ['mine','save','reveal','parts','proc','auto','atk','tdmg','bag','sell','def','hp','mp','mreg','pick','dig','rep','drop']) EFF[k] = eff(k);
+function recalc(){for (const k of ['mine','fine','reveal','parts','proc','auto','atk','tdmg','bag','sell','def','hp','mp','mreg','pick','dig','rep','drop']) EFF[k] = eff(k);
   const p = G.pl, s = p.sp;p.mhp = 100 + s.hp*12 + EFF.hp + (p.lv-1)*6;p.mmp = 60 + s.mp*10 + EFF.mp + (p.lv-1)*2;p.hp = Math.min(p.hp,p.mhp);p.mp = Math.min(p.mp,p.mmp);
   for (const a of G.areas) for (const m of a.ms) mstat(m);}
 const unlocked = id => {const d = M[id];return !d.res || !!G.res[d.res];};
@@ -27,7 +27,7 @@ function takeQ(o,b,n,hi){let g = 0, q = 0;for (const k of hi ? [2,1,0] : [0,1,2]
 // 平均品質 v(0〜2)から実際の品質を決める
 const rollQ = v => {const f = Math.floor(v);return clamp(f+(Math.random() < v-f ? 1 : 0),0,2);};
 const add1 = (o,id,n = 1) => {o[id] = (o[id] || 0)+n;};
-const qBonus = m => .04+(m.lv-1)*.06+.2*m.mods.filter(x => x === 'fine').length;
+const qBonus = m => .04+(m.d.kind === 'mine' ? EFF.fine : 0)+(m.lv-1)*.06+.2*m.mods.filter(x => x === 'fine').length;
 const sum = o => {let n = 0;for (const k in o) n += o[k];return n;};
 // 建築・研究素材は所持品と現在エリアの倉庫から使う
 function have(id){let n = nOf(G.inv,id);for (const m of cur().ms) if (m.d.kind === 'store') n += nOf(m.out,id);return n;}
@@ -331,7 +331,7 @@ function pre(a,m){ // 稼働したいかを判定
   if (m.hp <= 0) return set(m,'broken','耐久が0になった。修理すると動く。');
   if (!m.on) return set(m,'disabled','手動で停止している。');
   switch (k){
-    case 'mine':{if (m.vein === undefined || m.vein === null || m.chk-- <= 0){m.vein = veinUnder(a,m);m.chk = 50;}if (!m.vein || m.vein.n <= 0) return set(m,'input_missing','鉱脈を掘り尽くした。別の鉱脈へ移そう。');
+    case 'mine':{if (m.vein === undefined || m.vein === null || m.chk-- <= 0){m.vein = veinUnder(a,m);m.chk = 50;}if (!m.vein || m.vein.n <= 0) return set(m,'input_missing','下に掘れる鉱脈がない。鉱脈の上へ移そう。');
       if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));m.want = true;return;}
     case 'proc':{const r = RECIPES[m.rec];if (!m.busy){if (sum(m.out) >= m.cap) return set(m,'output_blocked',outWhy(m));
       for (const i in r.i) if (nOf(m.inp,i) < r.i[i]) return set(m,'input_missing',`${ITEMS[i].n}があと${r.i[i]-nOf(m.inp,i)}個必要。`);}m.want = true;return;}
@@ -358,7 +358,7 @@ function sellPick(m,o,keep){let b = null, bp = -1;for (const id in o){const r = 
 function work(a,m,dt){
   const k = m.d.kind, sp = dt*m.speed;
   switch (k){
-    case 'mine':{const v = m.vein;m.pg += sp*m.d.rate*(G.ev && G.ev.id === 'bounty' ? 2 : 1);while (m.pg >= 1 && sum(m.out) < m.cap){m.pg -= 1;add1(m.out,qid(v.id,rollQ(qBonus(m))));stat('prod',v.id,1);G.st.mined++;const u = 1-EFF.save;let c = v.cells.find(i => a.va[i] > 0);if (c === undefined){v.n = 0;break;}a.va[c] = Math.max(0,a.va[c]-u);v.n -= u;a.diff.vein[c] = 1;if (!a.va[c]) a.repaint && a.repaint(c%N,(c/N)|0);}m.pg = Math.min(m.pg,1);break;}
+    case 'mine':{const v = m.vein;m.pg += sp*m.d.rate*(G.ev && G.ev.id === 'bounty' ? 2 : 1);while (m.pg >= 1 && sum(m.out) < m.cap){m.pg -= 1;add1(m.out,qid(v.id,rollQ(qBonus(m))));stat('prod',v.id,1);G.st.mined++;}m.pg = Math.min(m.pg,1);break;}
     case 'proc':{if (!m.busy){const r = RECIPES[m.rec];let n = 0, q = 0;for (const i in r.i){const t = takeQ(m.inp,i,r.i[i],true);n += t.n;q += t.q;stat('cons',i,r.i[i]);}m.bq = n ? q/n : 0;m.busy = m.rec;m.pg = 0;}
       const r = RECIPES[m.busy];m.pg += sp/r.t;if (m.pg >= 1){for (const i in r.o){for (let k = 0; k < r.o[i]; k++) add1(m.out,qid(i,rollQ((m.bq || 0)+qBonus(m))));stat('prod',i,r.o[i]);G.st.made[i] = (G.st.made[i] || 0) + r.o[i];G.seenItems[i] = 1;}m.busy = null;m.pg = 0;}break;}
     case 'sell':{m.smT = (m.smT || 0) + dt;if (m.smT >= 60){m.smT = 0;m.sm = {};}m.pg += sp*m.d.rate;while (m.pg >= 1){m.pg -= 1;let id = sellPick(m,m.inp), src = m.inp;if (!id) for (const s of m.adj){id = sellPick(m,s.out,true);if (id){src = s.out;break;}}

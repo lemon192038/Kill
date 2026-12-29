@@ -74,6 +74,12 @@ const total = (a,id) => {let n = 0;for (const m of [...a.ms,...a.belts]) n += nO
 {const a = arena();power(a,16,20);line(a,20,20,3,1);const g = P(a,'merger',23,20,1);for (let i = 0; i < 3; i++){pushItem(a.ent[idx(20,20)],'blue',3,0);run(2);}run(5);const j = jam(a,g);
  ok('J-1','出口に何もない合流機を知らせる',j&&j.k==='open'&&fixHint(a).s===j.s,j);const s = P(a,'storage_s',24,20,0);run(4);ok('J-2','つなぐと流れて案内が消える',!jam(a,g)&&!fixHint(a)&&s.out.blue===3,s.out);
  s.out.blue = s.cap;pushItem(a.ent[idx(20,20)],'blue',3,0);run(8);const f = jam(a,g);ok('J-3','満杯の倉庫を知らせる',f&&f.k==='full'&&f.m===s,f&&f.k);s.out = {};run(4);ok('J-4','取り出すと再び流れる',!jam(a,g)&&s.out.blue===1);}
+// ---- 尽きない鉱脈と隕石
+{const a = arena();power(a,16,20);for (let y = 20; y < 22; y++) for (let x = 20; x < 22; x++){a.vt[idx(x,y)] = 'blue';a.va[idx(x,y)] = 1;}const m = P(a,'miner_s',20,20,0);let n = 0;for (let i = 0; i < 20; i++){run(10);n += sum(m.out);m.out = {};}
+ a.vt[idx(30,30)] = 'green';a.va[idx(30,30)] = 1;G.pl.x = 31.2;G.pl.y = 30.5;for (let i = 0; i < 400; i++) dig(a,idx(30,30),.1);const g = a.drops.reduce((s,d) => s+(baseOf(d.id) === 'green' ? d.n : 0),0);ok('V-1','採掘機でも手掘りでも鉱脈は減らない',n>20&&g>10&&a.va[idx(20,20)]===1&&a.va[idx(30,30)]===1,[n,g]);
+ a.diff.vein[idx(30,30)] = 1;const d = JSON.parse(JSON.stringify(saveData()));d.A[0].vein.forEach(v => {v[2] = 0;});loadData(d);ok('V-2','掘り尽くした鉱脈は読み込むと戻る',cur().vt[idx(30,30)]==='green'&&cur().va[idx(30,30)]>0);}
+{const a = arena();G.res = {};recalc();const m = mkEnt('miner_s',5,5,0), b0 = qBonus(m);G.res.m6 = 1;recalc();ok('V-4','研究で採掘の品質確率が上がる',Math.abs(b0-.04)<1e-9&&Math.abs(qBonus(m)-.12)<1e-9&&Object.values(RESEARCH).every(r => Object.keys(r.eff).every(k => k in EFF)),[b0,qBonus(m)]);}
+{let good = 0;for (let s = 0; s < 6; s++){const a = arena();a.drops = [];fields(a);const v0 = a.vt.filter(Boolean).length;startEvent('meteor');if (!G.ev) continue;run(2);const n = a.drops.reduce((q,d) => q+(d.id === 'green' ? d.n : 0),0)+(G.inv.green||0);if (n===100&&a.vt.filter(Boolean).length===v0) good++;}ok('V-3','隕石は緑魔石100個を落とし、鉱脈は作らない',good===6,good);}
 // ---- 門
 {const a = arena();for (const [x,y] of [[29,29],[30,29],[31,29],[29,30],[31,30],[29,31],[30,31],[31,31]]) P(a,'fence',x,y);G.money = 1000;const w = build(a,'gate',31,30,0), g = a.ent[idx(31,30)];
  ok('G-1','柵の上に置くと門に差し替わる',!w&&g.t==='gate'&&G.money===1000-80+15&&a.ms.filter(m => m.x===31&&m.y===30).length===1&&!!canPlace(a,'fence',31,30,0)&&!!canPlace(a,'gate',31,30,0),[w,G.money]);
