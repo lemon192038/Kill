@@ -17,9 +17,9 @@ function hurtMob(a,e,d,o = {}){
 }
 function killMob(a,e){
   const d = MOBS[e.t];e.dead = 1;G.st.kills++;G.codex[e.t] = (G.codex[e.t] || 0) + 1;fx('die',e.x,e.y,{c:d.c,r:e.r,el:d.el,boss:e.boss});sfx(e.boss ? 'boom' : 'die');
-  const near = a.i === G.cur;for (const [id,ch,lo,hi] of d.dr) if (Math.random() < ch*(1+(near ? EFF.drop : 0))) dropAt(a,qid(id,rollQ(e.raid ? .15 : .07)),lo+Math.floor(Math.random()*(hi-lo+1)),e.x,e.y);
-  if (near) addXp(d.xp);
-  if (e.boss){G.st.boss[e.t] = 1;a.bossOn = null;note(`${d.n}を討伐した`,'good');G.saveSoon = 1;for (const m of a.mobs) if (m.minion){m.hp = 0;m.dead = 1;}a.tele.length = 0;}
+  const near = a.i === G.cur;for (const [id,ch,lo,hi] of d.dr) if (Math.random() < ch*(1+(near ? EFF.drop : 0))) dropAt(a,qid(id === '*' ? AREAS[a.i].st : id,rollQ(e.raid ? .15 : .07)),lo+Math.floor(Math.random()*(hi-lo+1)),e.x,e.y);
+  if (near) addXp(Math.round(d.xp*(e.xm || 1)));
+  if (e.boss){G.st.boss[e.t] = 1;if (AREAS[a.i].lay && !G.done[a.i]){G.done[a.i] = 1;earn(AREAS[a.i].cost);note(`${AREAS[a.i].n}を制覇した(報酬 ${fmt(AREAS[a.i].cost)})`,'good');}a.bossOn = null;note(`${d.n}を討伐した`,'good');G.saveSoon = 1;for (const m of a.mobs) if (m.minion){m.hp = 0;m.dead = 1;}a.tele.length = 0;}
 }
 function addXp(n){const p = G.pl;p.xp += n;let u = 0;while (p.xp >= xpNeed(p.lv)){p.xp -= xpNeed(p.lv);p.lv++;p.pts += 2;u = 1;}if (u){recalc();p.hp = p.mhp;p.mp = p.mmp;note(`レベル${p.lv}になった。能力値を割り振れる。`,'good');sfx('level');fx('level',p.x,p.y);}}
 const xpNeed = l => Math.round(30*Math.pow(l,1.55));
@@ -40,13 +40,15 @@ const repairCost = m => Math.ceil(m.d.p*.25*(1-m.hp/m.mhp)*(EFF.rep ? .5 : 1));
 function repairEnt(a,m){const c = repairCost(m);if (G.money < c) return `修理には${fmt(c)}必要`;pay(c);const b = m.hp <= 0;m.hp = m.mhp;if (b) a.dirty = true;sfx('build');return null;}
 
 /* ---------- 魔物 ---------- */
+// そのマップの危険度に合わせた強さで作る。追加の魔物は平原(P=1)が基準、既存の魔物は元のマップの危険度が基準
+function areaMob(a,t,x,y,o = {}){const A = AREAS[a.i], d = MOBS[t];if (!A.lay) return mkMob(t,x,y,o);const p = A.P/(d.a > 0 ? AREAS[d.a].P : 1);return mkMob(t,x,y,{...o,k:p*(o.k || 1),ka:Math.pow(p,d.ai === 'boss' ? .47 : .66),xm:Math.pow(p,d.ai === 'boss' ? 1 : .82)});}
 function mkMob(t,x,y,o = {}){const d = MOBS[t], hp = d.hp*(o.k || 1);return {id:uid++,t,x,y,px:x,py:y,hp,mhp:hp,r:d.r,atk:d.atk*(o.ka || 1),sp:d.sp*(.92+Math.random()*.16),st:'move',tm:0,cd:Math.random(),an:Math.random()*6.283,ph:Math.random()*9,el:d.el,hx:x,hy:y,wt:0,...o};}
 function spawnPoint(a,d0,d1){for (let k = 0; k < 40; k++){const an = Math.random()*6.283, d = d0+Math.random()*(d1-d0), x = G.pl.x+Math.cos(an)*d, y = G.pl.y+Math.sin(an)*d;if (inb(Math.floor(x),Math.floor(y)) && !solidAt(a,Math.floor(x),Math.floor(y)) && dist(x,y,BASE.x,BASE.y) > 13 && fPx[idx(Math.floor(x),Math.floor(y))] < 60000) return [x,y];}return null;}
-const pool = ai => Object.keys(MOBS).filter(k => MOBS[k].a === ai && MOBS[k].ai !== 'boss');
+const pool = ai => {const b = AREAS[ai].b;return Object.keys(MOBS).filter(k => (b < 3 ? MOBS[k].a === b : MOBS[k].b === b) && MOBS[k].ai !== 'boss');};
 function spawnTick(a,dt){
   a.spT = (a.spT || 0)-dt;const n = a.mobs.filter(m => !m.raid && !m.boss && !m.minion).length;
-  if (a.spT <= 0 && n < 22 && !a.bossOn){a.spT = n < 8 ? .8 : 3.5;const p = spawnPoint(a,13,24);if (p){const early = a.i === 0 && G.st.kills < 12, ps = pool(a.i), t = early ? ps[0] : ps[weighted([.36,.2,.18,.17,.09])], c = MOBS[t].ai === 'swarm' ? 4 : 1;for (let k = 0; k < c; k++) a.mobs.push(mkMob(t,p[0]+(k%2)*.6,p[1]+(k>>1)*.6));}}
-  for (const c of a.camps){c.t = (c.t || 0)-dt;const d = dist(c.x,c.y,G.pl.x,G.pl.y);if (c.t <= 0 && d < 20 && d > 11){c.t = 240;const ps = pool(a.i);for (let k = 0; k < c.n; k++){const X = c.x+(Math.random()-.5)*5, Y = c.y+(Math.random()-.5)*4;if (!solidAt(a,Math.floor(X),Math.floor(Y))) a.mobs.push(mkMob(ps[c.g ? 1+Math.floor(Math.random()*4) : Math.floor(Math.random()*4)],X,Y));}}}
+  if (a.spT <= 0 && n < 22 && !a.bossOn){a.spT = n < 8 ? .8 : 3.5;const p = spawnPoint(a,13,24);if (p){const early = a.i === 0 && G.st.kills < 12, ps = pool(a.i), t = early ? ps[0] : ps[weighted([.36,.2,.18,.17,.09])], c = MOBS[t].ai === 'swarm' ? 4 : 1;for (let k = 0; k < c; k++) a.mobs.push(areaMob(a,t,p[0]+(k%2)*.6,p[1]+(k>>1)*.6));}}
+  for (const c of a.camps){c.t = (c.t || 0)-dt;const d = dist(c.x,c.y,G.pl.x,G.pl.y);if (c.t <= 0 && d < 20 && d > 11){c.t = 240;const ps = pool(a.i);for (let k = 0; k < c.n; k++){const X = c.x+(Math.random()-.5)*5, Y = c.y+(Math.random()-.5)*4;if (!solidAt(a,Math.floor(X),Math.floor(Y))) a.mobs.push(areaMob(a,ps[c.g ? 1+Math.floor(Math.random()*4) : Math.floor(Math.random()*4)],X,Y));}}}
   a.mobs = a.mobs.filter(m => !m.dead && (m.raid || m.boss || m.minion || dist(m.x,m.y,G.pl.x,G.pl.y) < 34));
 }
 function weighted(w){let r = Math.random();for (let i = 0; i < w.length; i++){r -= w[i];if (r < 0) return i;}return 0;}
@@ -111,10 +113,10 @@ function mobStrike(a,e,d){
   if (dist(x,y,p.x,p.y) < .75) hurtPl(e.atk,d.el);
 }
 /* ---------- ボス ---------- */
-function summonBoss(a){if (a.bossOn) return 'すでに戦闘中';const t = AREAS[a.i].boss, l = a.altar;const b = mkMob(t,l.x+.5,l.y-1.5,{boss:1,k:G.st.boss[t] ? 1.4 : 1});b.cd = 2;b.seen = 1;a.mobs.push(b);a.bossOn = b;note(`${MOBS[t].n}が姿を現した`,'bad');sfx('roar');fx('roar',b.x,b.y);return null;}
+function summonBoss(a){if (a.bossOn) return 'すでに戦闘中';const t = AREAS[a.i].boss, l = a.altar;const b = areaMob(a,t,l.x+.5,l.y-1.5,{boss:1,k:(AREAS[a.i].lay ? G.done[a.i] : G.st.boss[t]) ? 1.4 : 1});b.cd = 2;b.seen = 1;a.mobs.push(b);a.bossOn = b;note(`${MOBS[t].n}が姿を現した`,'bad');sfx('roar');fx('roar',b.x,b.y);return null;}
 function bossTick(a,e,dt){
   const p = G.pl, d = MOBS[e.t], pd = dist(e.x,e.y,p.x,p.y);e.phz = e.hp < e.mhp*.33 ? 3 : e.hp < e.mhp*.66 ? 2 : 1;
-  if (e.phz !== e.ph0){if (e.ph0){fx('roar',e.x,e.y);sfx('roar');note(`${d.n}の様子が変わった`,'bad');for (let k = 0; k < 3+e.phz; k++){const an = k*1.3;a.mobs.push(mkMob(d.sum,e.x+Math.cos(an)*2.2,e.y+Math.sin(an)*2.2,{minion:1,seen:1}));}}e.ph0 = e.phz;}
+  if (e.phz !== e.ph0){if (e.ph0){fx('roar',e.x,e.y);sfx('roar');note(`${d.n}の様子が変わった`,'bad');for (let k = 0; k < 3+e.phz; k++){const an = k*1.3;a.mobs.push(areaMob(a,d.sum,e.x+Math.cos(an)*2.2,e.y+Math.sin(an)*2.2,{minion:1,seen:1}));}}e.ph0 = e.phz;}
   if (p.dead || pd > 24){e.idle = (e.idle || 0)+dt;if (e.idle > 6){e.dead = 1;e.hp = 0;a.bossOn = null;a.tele.length = 0;note(`${d.n}は祭壇へ戻っていった`);for (const m of a.mobs) if (m.minion) m.dead = 1;}return;}e.idle = 0;
   const T = {x:p.x,y:p.y};
   if (e.st === 'wind'){e.tm -= dt;if (e.tm <= 0){e.st = 'rec';e.tm = .5;e.act && e.act();e.act = null;}return;}
@@ -127,11 +129,11 @@ function bossTick(a,e,dt){
   const w = (t,f) => {e.st = 'wind';e.tm = e.w0 = t;e.act = f;}, r = Math.random(), el = d.el, big = 1;
   const ring = (n,k,sp) => {const o = Math.random();for (let i = 0; i < n; i++){const an = (i+o)/n*6.283;a.shots.push({x:e.x,y:e.y,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,dmg:e.atk*.7,own:'e',k,el,life:2.6,r:.24});}};
   if (pd < e.r+1.6 && r < .55){tele(a,{k:'c',x:e.x,y:e.y,r:e.r+1.9,dur:.8,dmg:e.atk*1.3,el,big});w(.8);return;}
-  if (e.t === 'boss1'){
+  if (d.f === 'boss1'){
     if (r < .45){tele(a,{k:'line',x:e.x,y:e.y,an:e.an,len:7,w:2,dur:.75,dmg:0,ghost:1});w(.75,() => {e.st = 'dash';e.tm = .65;e.hitD = 0;});}
     else if (r < .75){for (let k = 0; k < 2+e.phz*2; k++) tele(a,{k:'c',x:p.x+(k ? (Math.random()-.5)*6 : 0),y:p.y+(k ? (Math.random()-.5)*6 : 0),r:1.15,dur:.9+k*.12,dmg:e.atk,vis:'root'});w(.7);}
     else w(.5,() => ring(8+e.phz*3,'thorn',5));
-  } else if (e.t === 'boss2'){
+  } else if (d.f === 'boss2'){
     if (r < .35){tele(a,{k:'cone',x:e.x,y:e.y,an:e.an,len:7,w:.55,dur:.95,dmg:e.atk*1.2,el});w(.95);}
     else if (r < .7){for (let k = 0; k < 4+e.phz*2; k++) tele(a,{k:'c',x:e.x+Math.cos(e.an)*(1.6+k*1.25),y:e.y+Math.sin(e.an)*(1.6+k*1.25),r:.95,dur:.55+k*.13,dmg:e.atk,el,vis:'ice'});w(.8);}
     else w(.6,() => {ring(12+e.phz*4,'shard',5.5);if (e.phz > 2) setT(a,.4,() => ring(16,'shard',4));});
@@ -190,7 +192,7 @@ function golTick(a,dt){for (const g of a.gol){const m = a.ms.find(q => q.id === 
 function plUpdate(dt){
   const p = G.pl, a = cur();p.t = (p.t || 0)+dt;for (const k of ['iv','hurtT','slow','cool','dashC']) p[k] = Math.max(0,(p[k] || 0)-dt);for (const s of SKILLS) p.scd[s.id] = Math.max(0,(p.scd[s.id] || 0)-dt);
   if (p.dead){p.dead -= dt;if (p.dead <= 0){p.dead = 0;p.hp = p.mhp;p.x = BASE.x;p.y = BASE.y+3;p.iv = 2;p.burn = p.slow = 0;fx('warp',p.x,p.y);}return;}
-  p.mp = Math.min(p.mmp,p.mp+(2+p.sp.mreg*.5+EFF.mreg)*dt);if (p.burn > 0){p.burn -= dt;p.hp -= 3*dt*(1+a.i);if (p.hp < 1) p.hp = 1;}if (G.t-(p.lastC || 0) > 6 && dist(p.x,p.y,BASE.x,BASE.y) < 7) p.hp = Math.min(p.mhp,p.hp+p.mhp*.06*dt);if (p.hurtT) p.lastC = G.t;
+  p.mp = Math.min(p.mmp,p.mp+(2+p.sp.mreg*.5+EFF.mreg)*dt);if (p.burn > 0){p.burn -= dt;p.hp -= 3*dt*(1+(AREAS[a.i].g || a.i));if (p.hp < 1) p.hp = 1;}if (G.t-(p.lastC || 0) > 6 && dist(p.x,p.y,BASE.x,BASE.y) < 7) p.hp = Math.min(p.mhp,p.hp+p.mhp*.06*dt);if (p.hurtT) p.lastC = G.t;
   let sp = 4.4*(1+p.sp.spd*.02)*(p.slow > 0 ? .6 : 1), mx = inp.mx, my = inp.my;const l = Math.hypot(mx,my);if (l > 1){mx /= l;my /= l;}
   const aim = Math.atan2(inp.ay,inp.ax);p.an = aim;
   p.vx = lerp(p.vx || 0,mx*sp,1-Math.exp(-dt*22));p.vy = lerp(p.vy || 0,my*sp,1-Math.exp(-dt*22));let vx = p.vx, vy = p.vy;
@@ -235,7 +237,7 @@ function interact(){const p = G.pl, a = cur();if (p.dead) return null;
   for (const [X,Y] of [[fxx,fy],[Math.floor(p.x),Math.floor(p.y)]]) if (inb(X,Y)){const i = idx(X,Y), m = a.ent[i];if (m && !m.belt && !m.core && m.hp < m.mhp && (m.hp <= 0 || !a.vt[i])) return {k:'fix',m,n:`${m.d.n}を修理 (${fmt(repairCost(m))})`};}
   const v = digTarget(a);if (v >= 0) return {k:'dig',i:v,n:`${ITEMS[a.vt[v]].n}を掘る`};
   if (dist(BASE.x,BASE.y,p.x,p.y) < 3.6) return {k:'base',n:'拠点を開く'};return null;}
-function openChest(a,c){c.o = 1;const r = Math.random, k = [1,5,20][a.i];const g = Math.round((60+r()*120)*k);G.money += g;note(`宝箱から資金${fmt(g)}を得た`,'good');const st = [['green',6],['purple',3],['gold',1]][a.i];dropAt(a,st[0],st[1]+Math.floor(r()*3),c.x,c.y+.6);if (c.g || r() < .35) dropAt(a,'relic',1,c.x,c.y+.6);if (c.g && r() < .6) dropAt(a,'blueprint',1,c.x,c.y+.6);dropAt(a,r() < .5 ? 'potion' : 'kit',1+Math.floor(r()*2),c.x,c.y+.6);sfx('done');G.saveSoon = 1;}
+function openChest(a,c){c.o = 1;const r = Math.random, tier = AREAS[a.i].lay ? AREAS[a.i].g-1 : a.i, k = AREAS[a.i].lay ? AREAS[a.i].P : [1,5,20][a.i];const g = Math.round((60+r()*120)*k);G.money += g;note(`宝箱から資金${fmt(g)}を得た`,'good');const st = [['green',6],['purple',3],['gold',1]][tier];dropAt(a,st[0],st[1]+Math.floor(r()*3),c.x,c.y+.6);if (c.g || r() < .35) dropAt(a,'relic',1,c.x,c.y+.6);if (c.g && r() < .6) dropAt(a,'blueprint',1,c.x,c.y+.6);dropAt(a,r() < .5 ? 'potion' : 'kit',1+Math.floor(r()*2),c.x,c.y+.6);sfx('done');G.saveSoon = 1;}
 const DIG_REACH = 2.6;
 const canDig = (a,i,r = DIG_REACH) => i >= 0 && a.vt[i] && a.va[i] > 0 && !a.ent[i] && dist((i%N)+.5,((i/N)|0)+.5,G.pl.x,G.pl.y) < r;
 // 手の届く範囲で、向いている側を優先して最も近い鉱脈
@@ -262,17 +264,17 @@ function questHint(touch){const q = QUESTS[G.q], a = cur(), p = G.pl, x = fixHin
 
 /* ---------- イベント・襲撃 ---------- */
 function startRaid(a){const f = works(a);let ang = Math.random()*6.283, pos = null;for (let k = 0; k < 40 && !pos; k++){const an = ang+k*.7, x = Math.floor(BASE.x+Math.cos(an)*24), y = Math.floor(BASE.y+Math.sin(an)*24);if (inb(x,y) && !solidAt(a,x,y) && fMx[idx(x,y)] < 65535) pos = [x+.5,y+.5];}if (!pos) return false;
-  const n = clamp(3+Math.floor(f/4)+(G.st.raids || 0),3,22), ps = pool(a.i);for (let k = 0; k < n; k++){const t = ps[weighted([.4,.22,.08,.18,.12])];a.mobs.push(mkMob(t,pos[0]+(Math.random()-.5)*3,pos[1]+(Math.random()-.5)*3,{raid:1}));}G.st.raids = (G.st.raids || 0)+1;return pos;}
+  const n = clamp(3+Math.floor(f/4)+(G.st.raids || 0),3,22), ps = pool(a.i);for (let k = 0; k < n; k++){const t = ps[weighted([.4,.22,.08,.18,.12])];a.mobs.push(areaMob(a,t,pos[0]+(Math.random()-.5)*3,pos[1]+(Math.random()-.5)*3,{raid:1}));}G.st.raids = (G.st.raids || 0)+1;return pos;}
 function startEvent(id){const a = cur();let pos = null;
   if (id === 'raid'){fields(a);pos = startRaid(a);if (!pos) return;sfx('alarm');}
   if (id === 'meteor'){for (let k = 0; k < 60; k++){const x = Math.floor(G.pl.x+(Math.random()-.5)*24), y = Math.floor(G.pl.y+(Math.random()-.5)*24);if (!inb(x,y) || x < 6 || y < 6 || x > N-7 || y > N-7) continue;let ok = 1;for (let Y = y-1; Y <= y+1; Y++) for (let X = x-1; X <= x+1; X++){const i = idx(X,Y);if (a.ent[i] || a.obj[i] || a.vt[i] || a.ter[i] === a.liq || a.ter[i] === T_FLOOR) ok = 0;}if (!ok || fPx[idx(x,y)] === 65535) continue;
     pos = [x+.5,y+.5];fx('meteor',x+.5,y+.5);setT(a,.9,() => {fx('slam',x+.5,y+.5,{k:'c',r:2,big:1,el:'fire'});for (let q = 0; q < 10; q++) dropAt(a,'green',10,x+.5+Math.cos(q*.628)*.9,y+.5+Math.sin(q*.628)*.9);});break;}if (!pos) return;}
   G.ev = {id,t:EVENTS[id].t,pos};note(`${EVENTS[id].n}: ${EVENTS[id].d}`,id === 'raid' ? 'bad' : 'good',pos ? {x:pos[0],y:pos[1]} : null);}
-function eventTick(dt){if (G.ev){G.ev.t -= dt;if (G.ev.id === 'raid' && !cur().mobs.some(m => m.raid)){note('襲撃を退けた','good');const g = 100*(1+(G.st.raids || 1))*[1,4,15][G.cur];earn(g);G.st.repelled = (G.st.repelled || 0)+1;G.ev = null;}else if (G.ev.t <= 0) G.ev = null;return;}
+function eventTick(dt){if (G.ev){G.ev.t -= dt;if (G.ev.id === 'raid' && !cur().mobs.some(m => m.raid)){note('襲撃を退けた','good');const g = 100*(1+(G.st.raids || 1))*(AREAS[G.cur].lay ? Math.pow(AREAS[G.cur].P,.92) : [1,4,15][G.cur]);earn(g);G.st.repelled = (G.st.repelled || 0)+1;G.ev = null;}else if (G.ev.t <= 0) G.ev = null;return;}
   G.evT -= dt;if (G.evT <= 0){G.evT = 150+Math.random()*90;const o = ['meteor','trader','bounty'];if (works(cur()) >= 6) o.push('raid','raid');if (G.areas.some(a => a.ms.some(m => m.t === 'manafurnace'))) o.push('storm');if (!cur().bossOn) startEvent(o[Math.floor(Math.random()*o.length)]);}}
 // 遠方エリアへの襲撃は防衛力との比較で集計する
 function remoteRaid(a){a.raidT -= 1;if (a.raidT > 0 || works(a) < 6) return;a.raidT = 300+Math.random()*200;let def = 0;for (const m of a.ms) if (m.hp > 0 && (m.d.kind === 'turret' || m.d.kind === 'golem') && m.net && m.net.cap >= m.d.e) def += m.dmg/m.d.cd*(m.d.aoe || m.d.chain ? 2 : 1);else if (m.hp > 0 && m.d.kind === 'wall') def += m.hp/1200;
-  const th = (12+works(a)*1.2)*[1,4,12][a.i]*(.7+Math.random()*.6);if (def >= th){note(`${AREAS[a.i].n}の襲撃を防衛設備が退けた`,'good');return;}const k = 1-def/th, l = a.ms.filter(m => m.hp > 0);let n = Math.ceil(l.length*.18*k);while (n-- > 0 && l.length){const m = l.splice(Math.floor(Math.random()*l.length),1)[0];hurtEnt(a,m,m.mhp*(.3+k*.6));}a.dirty = true;note(`${AREAS[a.i].n}が襲撃を受け、設備が損傷した`,'bad');}
+  const th = (12+works(a)*1.2)*(AREAS[a.i].lay ? Math.pow(AREAS[a.i].P,.84) : [1,4,12][a.i])*(.7+Math.random()*.6);if (def >= th){note(`${AREAS[a.i].n}の襲撃を防衛設備が退けた`,'good');return;}const k = 1-def/th, l = a.ms.filter(m => m.hp > 0);let n = Math.ceil(l.length*.18*k);while (n-- > 0 && l.length){const m = l.splice(Math.floor(Math.random()*l.length),1)[0];hurtEnt(a,m,m.mhp*(.3+k*.6));}a.dirty = true;note(`${AREAS[a.i].n}が襲撃を受け、設備が損傷した`,'bad');}
 function mcGoals(a){const s = [];for (const m of a.ms) if (m.hp > 0 && m.d.kind !== 'wall') for (let y = m.y; y < m.y+m.d.s; y++) for (let x = m.x; x < m.x+m.d.s; x++) s.push(idx(x,y));if (!s.length) s.push(idx(BASE.x,BASE.y+3));return s;}
 
 // 経路の更新。柵や壁がないときは2種類の経路が同じになるので写すだけにする
@@ -297,11 +299,14 @@ function tickSim(dt){
 }
 function remoteStep(a,sec){const n = 5;for (let i = 0; i < n; i++){tickBelts(a,sec/n);tickMachines(a,sec/n);}}
 function questTick(){if (G.q >= QUESTS.length) return;const q = QUESTS[G.q], [v,t] = q.c(G);if (v >= t){const r = q.r;if (r.g) earn(r.g);if (r.rp) G.rp += r.rp;for (const k in r.i || {}){const g = give(k,r.i[k]);dropAt(cur(),k,r.i[k]-g,G.pl.x,G.pl.y+1);}note(`目標達成: ${q.n}(報酬 ${fmt(r.g || 0)}${r.rp ? `・研究P ${r.rp}` : ''}${r.i ? '・' + Object.keys(r.i).map(k => `${ITEMS[k].n}×${r.i[k]}`).join('・') : ''})`,'good');sfx('done');G.q++;G.saveSoon = 1;if (G.q === HUNT_Q) note('魔物が設備を狙い始めた。柵や防壁、弩砲で守ろう。','bad');if (G.q === QUESTS.length) G.won = 1;}}
-function travel(i){if (i >= G.unl || i === G.cur) return;const o = cur();o.shots = [];o.tele = [];o.mobs = [];o.bossOn = null;timers.length = 0;if (G.ev && G.ev.id === 'raid') G.ev = null;G.cur = i;G.visited[i] = 1;G.pl.x = BASE.x;G.pl.y = BASE.y+3;fT = 0;G.saveSoon = 1;}
+function travel(i){if (!AREAS[i] || !isOpen(i) || i === G.cur) return;const o = cur();o.shots = [];o.tele = [];o.mobs = [];o.bossOn = null;timers.length = 0;if (G.ev && G.ev.id === 'raid') G.ev = null;G.cur = i;area(i);G.visited[i] = 1;G.pl.x = BASE.x;G.pl.y = BASE.y+3;fT = 0;G.saveSoon = 1;}
+// 追加マップの開拓。条件を満たさないときは理由を返す
+function openWhy(i){const A = AREAS[i], b = REG_BOSS[A.g];return isOpen(i) ? '開拓済み' : !G.st.boss[b] ? `${MOBS[b].n}を倒すと開拓できる` : G.money < A.cost ? `資金が${fmt(A.cost-G.money)}足りない` : null;}
+function openArea(i){const w = openWhy(i);if (w) return w;pay(AREAS[i].cost);G.open[i] = 1;note(`${AREAS[i].n}への道が開いた`,'good');sfx('done');G.saveSoon = 1;return null;}
 function unlockArea(){const i = G.unl;if (i >= 3) return;const k = AREAS[i].key;if (!(G.inv[k] > 0)) return `${ITEMS[k].n}が必要`;take(G.inv,k,1);if (i === 1) {} else dropAt(cur(),k,1,G.pl.x,G.pl.y+1);G.unl++;note(`${AREAS[i].n}への道が開いた`,'good');sfx('done');return null;}
 
 /* ---------- 新規・保存・復元 ---------- */
-function blank(seed){return {v:1,seed,t:0,money:250,rp:0,cur:0,unl:1,visited:{0:1},inv:{},parts:{},seenItems:{},res:{},act:null,q:0,ev:null,evT:200,codex:{},wl:{},own:{sword:1,a0:1},hist:[],
+function blank(seed){return {v:1,seed,t:0,money:250,rp:0,cur:0,unl:1,visited:{0:1},open:{},done:{},inv:{},parts:{},seenItems:{},res:{},act:null,q:0,ev:null,evT:200,codex:{},wl:{},own:{sword:1,a0:1},hist:[],
   rate:{prod:{},cons:{},sold:{}},last:{prod:{},cons:{},sold:{}},st:{kills:0,soldN:0,mined:0,moved:0,sent:0,earned:0,spent:0,autoSold:0,rpMade:0,minIn:0,minOut:0,prod:{},cons:{},sold:{},made:{},boss:{}},
   pl:{x:BASE.x,y:BASE.y+3,hp:106,mp:60,lv:1,xp:0,pts:0,sp:{atk:0,def:0,hp:0,spd:0,dig:0,pick:0,mp:0,mreg:0},w:'sword',bar:['sword',null,null,null],eq:{armor:'a0',charm:null},scd:{},iv:0,cool:0,face:Math.PI/2},areas:[]};}
 const CORE = {core:1,x:47,y:47,hp:1,d:{n:'拠点施設',s:3,kind:'core'}};
@@ -310,7 +315,7 @@ function newGame(seed){G = blank(seed);for (let i = 0; i < 3; i++){const a = gen
 const pack = o => {const k = {};for (const f of o) k[f] = 1;return f => k[f];};
 function saveData(){
   const g = {...G};delete g.areas;delete g.saveSoon;g.pl = {...G.pl,atk:null,dead:0};if (G.pl.dead){g.pl.hp = G.pl.mhp;g.pl.x = BASE.x+.5;g.pl.y = BASE.y+2.6;}
-  g.A = G.areas.map(a => {const o = {fnd:[],obj:Object.keys(a.diff.obj).map(Number),ter:a.diff.ter,vein:Object.keys(a.diff.vein).map(i => [+i,a.vt[i],Math.round(a.va[i]*100)/100]),chests:a.chests.map(c => c.o),raidT:a.raidT,drops:a.drops.map(d => [d.id,d.n,+d.x.toFixed(2),+d.y.toFixed(2)])};
+  g.A = G.areas.map(a => {const o = {i:a.i,fnd:[],obj:Object.keys(a.diff.obj).map(Number),ter:a.diff.ter,vein:Object.keys(a.diff.vein).map(i => [+i,a.vt[i],Math.round(a.va[i]*100)/100]),chests:a.chests.map(c => c.o),raidT:a.raidT,drops:a.drops.map(d => [d.id,d.n,+d.x.toFixed(2),+d.y.toFixed(2)])};
     a.fnd.forEach((f,i) => {if (f) o.fnd.push([i,f]);});let s = '', b = 0;for (let i = 0; i < NN; i++){b = b*2+(a.seen[i] ? 1 : 0);if (i%4 === 3){s += b.toString(16);b = 0;}}o.seen = s.replace(/0{8,}/g,m => `z${m.length.toString(36)}.`).replace(/f{8,}/g,m => `y${m.length.toString(36)}.`);
     o.belts = a.belts.map(c => [c.t,c.x,c.y,c.dir,Math.round(c.hp),c.items.map(i => [i.id,+i.p.toFixed(3),i.from,i.out]),c.set || 0,c.sr]);
     o.ms = a.ms.map(m => ({t:m.t,x:m.x,y:m.y,dir:m.dir,hp:+m.hp.toFixed(1),lv:m.lv,mods:m.mods,inp:m.inp,out:m.out,rec:m.rec,busy:m.busy,bq:m.bq,busyI:m.busyI,pg:+m.pg.toFixed(4),on:m.on,pri:m.pri,set:m.set,fuel:+m.fuel.toFixed(2),store:m.store,sh:m.sh,sold:m.sold,carry:m.dr && m.dr.c,gateOk:m.gateOk,nm:m.nm}));
@@ -319,7 +324,7 @@ function saveData(){
 }
 function loadData(g){
   const n = blank(g.seed);G = {...n,...g,st:{...n.st,...g.st},pl:{...n.pl,...g.pl,sp:{...n.pl.sp,...g.pl.sp}}};delete G.A;G.areas = [];uid = 1;
-  g.A.forEach((o,i) => {const a = genArea(i,g.seed);addCore(a);G.areas.push(a);
+  g.A.forEach((o,n) => {const i = o.i ?? n;if (!AREAS[i]) return;const a = genArea(i,g.seed);addCore(a);G.areas.push(a);
     for (const j of o.obj){a.obj[j] = 0;a.diff.obj[j] = 0;}for (const j in o.ter){a.ter[j] = o.ter[j];a.diff.ter[j] = o.ter[j];}for (const [j,t,v] of o.vein){a.vt[j] = t;a.va[j] = v > 0 ? v : a.va[j] || 60;a.diff.vein[j] = 1;}for (const [j,f] of o.fnd) a.fnd[j] = f;o.chests.forEach((c,k) => a.chests[k] && (a.chests[k].o = c));a.raidT = o.raidT;
     const s = o.seen.replace(/z(\w+)\./g,(_,n) => '0'.repeat(parseInt(n,36))).replace(/y(\w+)\./g,(_,n) => 'f'.repeat(parseInt(n,36)));for (let q = 0; q < s.length; q++){const b = parseInt(s[q],16);for (let w = 0; w < 4; w++) a.seen[q*4+w] = b>>(3-w)&1;}
     for (const d of o.drops) a.drops.push({id:d[0],n:d[1],x:d[2],y:d[3],z:0,vx:0,vy:0,vz:0,age:1});
@@ -327,6 +332,6 @@ function loadData(g){
     for (const b of o.belts){if (!M[b[0]]) continue;const m = mkEnt(b[0],b[1],b[2],b[3]);m.hp = b[4];m.items = b[5].map(q => ({id:q[0],p:q[1],from:q[2],out:q[3],v:0}));if (b[6]) m.set = b[6];m.sr = b[7] || 0;put(m);}
     for (const q of o.ms){if (!M[q.t]) continue;const m = mkEnt(q.t,q.x,q.y,q.dir);if (q.carry) m.dr = {x:q.x+1,y:q.y+1,c:q.carry};delete q.carry;Object.assign(m,q);put(m);}
     for (const c of a.belts) linkCell(a,c);for (const m of a.ms) linkMachine(a,m);
-    for (const m of o.mobs) if (MOBS[m[0]]){const e = mkMob(m[0],m[1],m[2],m[4] ? {raid:1} : {});e.hp = m[3];a.mobs.push(e);}a.dirty = true;});
+    for (const m of o.mobs) if (MOBS[m[0]]){const e = areaMob(a,m[0],m[1],m[2],m[4] ? {raid:1} : {});e.hp = m[3];a.mobs.push(e);}a.dirty = true;});
   recalc();return G;
 }

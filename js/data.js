@@ -289,6 +289,69 @@ const AREAS = [
   {n:'霜嶺雪原',key:'heart',boss:'boss2',veins:['ice','iron_ore','coal','copper_ore','blue','purple','stone'],near:['ice','iron_ore','coal'],d:'凍てつく高地。氷魔石が豊富で、紫魔石もわずかに眠る。'},
   {n:'灼熱溶岩帯',key:'frost_eye',boss:'boss3',veins:['red','mithril_ore','purple','coal','gold','iron_ore'],near:['red','coal','mithril_ore'],d:'溶岩が流れる火山帯。赤・紫・金魔石とミスリルの産地。'}
 ];
+
+/* ---------- 風土 ----------
+   0〜2 は最初の3エリア。3 以降は追加マップ用で、専用の魔物5種とボスを持つ。c は魔物の色 [明,中,暗] */
+const BIOMES = [
+  {n:'平原',boss:['大樹の守り手','boss1',['#b7c98a','#5d7a4c','#2c3d28']]},
+  {n:'雪原',boss:['白銀の巨像','boss2',['#f1f7fa','#a8bccb','#52687a'],'ice']},
+  {n:'火山',lava:1,boss:['灼岩竜','boss3',['#e0a04a','#7d4a2c','#2e1a14'],'fire']},
+  {n:'砂漠',tn:'サボテン',boss:['砂海竜','boss3',['#e6cf97','#b08a4e','#5a4224']],st:'red',c:[['#efd9a2','#c69a57','#775429'],['#d9b36c','#96703a','#4c3519'],['#a9c27a','#5e8250','#2c4229'],['#dcc08c','#a37c4c','#553d23'],['#cdb48a','#8b7049','#46361f']],m:['砂スライム','砂甲虫','棘さぼてん','砂丘狼','砂岩ゴーレム']},
+  {n:'湿地',boss:['沼の古獣','boss1',['#9fb37a','#4d6a52','#22342c']],st:'green',c:[['#b9cf86','#66894a','#30452a'],['#a9c4a0','#5f7f68','#2b3f36'],['#c79bc0','#7b4f80','#392440'],['#8fa085','#556a55','#28352c'],['#8c8a6a','#5c5c42','#2c2d20']],m:['泥スライム','沼羽虫','毒花','沼狼','泥土竜']},
+  {n:'花園',boss:['花冠の王獣','boss1',['#f2c9d4','#b87590','#5a3247']],st:'purple',c:[['#f7d3de','#d68aa6','#83425e'],['#f5e0ea','#c79ab8','#6b4a66'],['#f3b6c8','#8aa05c','#43552e'],['#e8cfc4','#b08478','#5b3d3b'],['#d9c2c8','#9a7986','#4c3844']],m:['花蜜スライム','花びら虫','舞い桜','花角狼','桜岩ゴーレム']},
+  {n:'水晶洞',tn:'水晶',boss:['晶殻巨兵','boss2',['#dcc7f5','#8463b8','#3b2766']],st:'purple',c:[['#d9c4f5','#8f6cc4','#472f73'],['#cfe6f7','#7fa2cf','#3a5080'],['#e0d0f2','#76629a','#36294f'],['#bdb2d6','#6f6390','#352e4a'],['#cbb9ea','#7a62a8','#392a57']],m:['晶スライム','晶光虫','晶術師','晶牙狼','水晶ゴーレム']},
+  {n:'海岸',tn:'ヤシ',boss:['潮鳴りの竜','boss3',['#9adbd3','#3d7f8c','#17394a']],st:'ice',c:[['#a8e4dd','#4a9ea6','#1f5661'],['#f0c3a0','#c47656','#6b3626'],['#f2a9a0','#c25f6b','#642c3a'],['#b5cbd1','#6d8b97','#334751'],['#d8d2bd','#979179','#4b483a']],m:['潮スライム','磯甲虫','珊瑚花','浜狼','貝岩ゴーレム']},
+  {n:'紅葉',boss:['錦の大狼主','boss1',['#e8b25c','#a8502c','#4c2217']],st:'red',c:[['#f0c070','#c4693a','#6d2f1c'],['#e0a35a','#96562c','#482615'],['#f0d070','#b0702c','#573417'],['#d59a68','#8f4f35','#46251b'],['#a98a70','#6b5040','#33261f']],m:['枯葉スライム','紅葉甲虫','毒鬼灯','紅牙狼','落葉土竜']},
+  {n:'茸の森',tn:'巨大茸',boss:['菌糸の巨人','boss2',['#d8f0dc','#4f8f8a','#1f3f4c']],st:'green',c:[['#a6ecd2','#3f9a92','#1c4a50'],['#e2f2c8','#8bb58a','#3b5a4c'],['#f0b49c','#b0507a','#4e2242'],['#9ab8b8','#547878','#263c40'],['#b9a898','#75655f','#38302f']],m:['胞子スライム','光胞虫','茸花','苔狼','菌岩ゴーレム']},
+  {n:'廃都',tn:'廃材',boss:['廃機の番人','boss2',['#d6a066','#77706c','#2f2c2e']],st:'red',c:[['#c9b48c','#86725a','#40352a'],['#d0a070','#7c6a60','#36302e'],['#b8c0c4','#6f6a66','#33302f'],['#b9a898','#7a5f50','#392b26'],['#c98a5c','#7c5a48','#382924']],m:['油スライム','鉄屑虫','錆の術師','鉄爪狼','廃材ゴーレム']}
+];
+// 追加の魔物: 最初の平原の魔物を基準にし、強さはマップの危険度 P で決まる。'*' はその土地の魔石
+const MOB_SLOT = ['slime_b','beetle_s','thorn','wolf','mole'], MOB_DR = [[['*',.9,1,2],['gel',.5,1,1]],[['*',.4,1,1],['shell',.3,1,1]],[['*',.9,1,2],['mcore',.06,1,1]],[['*',.6,1,2],['fang',.6,1,2]],[['*',1,2,4],['shell',.5,1,1],['mcore',.15,1,1]]];
+const MOB_F = {3:['slime','beetle','plant','beast','golem'],4:['slime','wisp','plant','beast','mole'],5:['slime','wisp','plant','beast','golem'],6:['slime','wisp','caster','beast','golem'],7:['slime','beetle','plant','beast','golem'],8:['slime','beetle','plant','beast','mole'],9:['slime','wisp','plant','beast','golem'],10:['slime','beetle','caster','beast','golem']};
+BIOMES.forEach((B,b) => {
+  if (B.m) B.m.forEach((n,k) => {MOBS[`b${b}_${k}`] = {...MOBS[MOB_SLOT[k]],n,f:MOB_F[b][k],c:B.c[k],r:MOB_F[b][k] === 'golem' ? .58 : MOBS[MOB_SLOT[k]].r,a:-1,b,dr:MOB_DR[k]};});
+  const [n,f,c,el] = B.boss;MOBS['bb'+b] = {n,f,c,el,r:MOBS[f].r,hp:1500,atk:24,sp:MOBS[f].sp,ai:'boss',xp:300,a:-1,b,sum:B.m ? `b${b}_1` : ['beetle_s','mote','bat'][b],dr:[['*',1,20,30],['mcore',1,5,8],['relic',1,1,2],['blueprint',1,1,1]]};
+});
+
+/* ---------- 追加マップ 30枚 ----------
+   g: 段階(1つ前のボスを倒すと開拓できる) P: 危険度(1=平原 5=雪原 19=溶岩帯) cost: 開拓費 lay: 地形の型 st: 特産の魔石 near: 拠点のそばの鉱脈 */
+const LAYOUT = {
+  plain:{liq:.33,rock:.6,tf:.55,th:.3},open:{liq:.28,rock:.64,tf:.66,th:.22},dense:{liq:.32,rock:.62,tf:.44,th:.4},rocky:{liq:.3,rock:.5,tf:.6,th:.25},
+  lakes:{liq:.42,rock:.62,tf:.54,th:.28},isles:{liq:.49,rock:.66,tf:.5,th:.26},river:{liq:.27,rock:.62,tf:.54,th:.3,river:.03},ridge:{liq:.28,rock:.58,tf:.56,th:.28,ridge:.035}
+};
+const REGION = ['本土','近郊','辺境','極地'], REG_BOSS = [null,'boss1','boss2','boss3'];
+const NEW = (n,g,b,P,cost,lay,st,near,more,d,tint) => AREAS.push({n,g,b,P,cost,lay,st,near,veins:[...near,...more],boss:'bb'+b,d,tint});
+AREAS.forEach((A,i) => Object.assign(A,{g:0,b:i,P:[1,5,19][i],st:['green','ice','red'][i]}));
+NEW('青苔の平原',1,0,1.4,2000,'river','green',['green','iron_ore','coal','stone'],['blue','copper_ore'],'幾筋もの小川が流れる、苔むした平原。緑魔石が拠点のそばで採れる。');
+NEW('黄砂の丘',1,3,1.6,2500,'open','green',['copper_ore','iron_ore','coal','blue'],['stone','red'],'見通しのよい砂の丘。銅が豊富で、赤魔石もわずかに眠る。');
+NEW('葦の湿原',1,4,1.9,3000,'lakes','green',['green','coal','blue','iron_ore'],['copper_ore','stone'],'浅い沼が広がる湿原。陸地が細く、囲いを作りやすい。');
+NEW('桜霞の里',1,5,2.2,4000,'dense','blue',['blue','green','copper_ore','stone'],['iron_ore','coal','ice'],'桜の木々に囲まれた里。青と緑の魔石がそろう。');
+NEW('入江諸島',1,7,2.5,5000,'isles','blue',['blue','stone','iron_ore','copper_ore'],['coal','ice'],'細い砂州でつながる島々。守る場所をしぼりやすい。');
+NEW('紅葉の谷',1,8,2.9,6000,'ridge','green',['iron_ore','coal','copper_ore','green'],['red','stone'],'岩の尾根が走る紅葉の谷。鉄と石炭が並び、製鉄に向く。');
+NEW('ほのあかり茸林',1,9,3.3,7500,'dense','green',['green','blue','coal','iron_ore'],['ice','stone'],'光る茸が茂る薄暗い森。緑と青の魔石が多い。','rgba(24,40,70,.16)');
+NEW('錆びた廃都',1,10,3.8,9000,'rocky','red',['iron_ore','copper_ore','stone','red'],['coal','blue'],'崩れた工場街の跡。鉄と銅、赤魔石が採れる。');
+NEW('水晶の窪地',1,6,4.3,11000,'rocky','ice',['ice','blue','iron_ore','coal'],['purple','stone'],'水晶が顔を出す窪地。氷魔石が採れ、紫魔石もわずかにある。');
+NEW('朝霜の高原',1,1,5,13000,'open','ice',['ice','copper_ore','coal','iron_ore'],['blue','stone','purple'],'朝日に霜が光る、開けた高原。大きな工場を建てやすい。','rgba(255,206,150,.10)');
+NEW('陽炎砂漠',2,3,6.5,40000,'plain','red',['red','copper_ore','coal','iron_ore'],['gold','stone'],'陽炎が立つ灼けた砂漠。赤魔石が豊富で、金の気配もある。','rgba(255,170,80,.10)');
+NEW('毒霧の沼',2,4,7.5,48000,'isles','ice',['ice','green','coal','iron_ore'],['purple','mithril_ore'],'毒霧に沈む深い沼。奥にミスリルが眠る。','rgba(110,130,60,.16)');
+NEW('千本桜の丘',2,5,8.5,56000,'dense','purple',['purple','ice','iron_ore','coal'],['blue','copper_ore'],'見渡すかぎりの桜。紫魔石が拠点のそばで採れる。','rgba(255,190,210,.10)');
+NEW('珊瑚環礁',2,7,9.5,66000,'isles','ice',['ice','blue','copper_ore','stone'],['purple','mithril_ore','coal'],'珊瑚に囲まれた環礁。氷と青の魔石が豊富。');
+NEW('錦秋の峡谷',2,8,10.5,78000,'ridge','red',['red','iron_ore','coal','copper_ore'],['purple','mithril_ore'],'切り立つ尾根が続く峡谷。赤魔石と鉄がそろう。','rgba(255,150,70,.08)');
+NEW('光る菌床',2,9,12,90000,'lakes','purple',['purple','green','coal','copper_ore'],['ice','iron_ore'],'青白い光に満ちた菌床。紫と緑の魔石が採れる。','rgba(20,40,90,.24)');
+NEW('崩れた工廠',2,10,13,105000,'rocky','red',['mithril_ore','iron_ore','red','coal'],['copper_ore','gold'],'巨大工廠の残骸。ミスリルと鉄が拠点のそばにある。');
+NEW('氷河の裂け目',2,1,14.5,120000,'river','ice',['ice','mithril_ore','coal','iron_ore'],['purple','copper_ore'],'氷河を裂く冷たい川。氷魔石とミスリルの産地。');
+NEW('紫晶洞',2,6,16,140000,'ridge','purple',['purple','ice','mithril_ore','coal'],['blue','gold'],'紫水晶の壁が続く洞窟。紫魔石の一大産地。','rgba(40,20,80,.22)');
+NEW('煤煙の荒野',2,2,18,160000,'plain','red',['red','coal','iron_ore','copper_ore'],['purple','mithril_ore'],'溶岩が煙を上げる荒野。赤魔石と石炭が尽きない。');
+NEW('竜骨砂海',3,3,22,300000,'ridge','red',['gold','red','coal','iron_ore'],['purple','mithril_ore'],'竜の骨が埋まる砂の海。金魔石が拠点のそばで採れる。','rgba(120,60,20,.14)');
+NEW('黒水の深沼',3,4,25,360000,'lakes','purple',['purple','mithril_ore','green','coal'],['gold','iron_ore'],'底の見えない黒い沼。紫魔石とミスリルが眠る。','rgba(10,24,30,.30)');
+NEW('夜桜の聖域',3,5,28,430000,'dense','purple',['purple','gold','ice','iron_ore'],['mithril_ore','coal'],'月明かりに咲く桜の聖域。紫と金の魔石がそろう。','rgba(20,18,70,.32)');
+NEW('嵐の外海',3,7,31,500000,'isles','ice',['ice','mithril_ore','purple','stone'],['gold','coal','iron_ore'],'荒波に囲まれた孤島群。高位の鉱脈が多い。','rgba(20,34,54,.28)');
+NEW('焔紅葉の山',3,8,34,580000,'rocky','red',['red','gold','iron_ore','coal'],['purple','mithril_ore','copper_ore'],'燃えるように赤い山。赤と金の魔石が採れる。','rgba(170,50,20,.12)');
+NEW('巨茸の迷宮',3,9,38,680000,'ridge','purple',['purple','green','mithril_ore','coal'],['gold','ice'],'巨大な茸が道をふさぐ迷宮。','rgba(40,14,70,.26)');
+NEW('鋼の墓標',3,10,42,800000,'rocky','red',['mithril_ore','iron_ore','copper_ore','gold'],['red','purple','coal'],'古代機械が眠る鋼の墓場。金属資源がすべてそろう。','rgba(30,30,36,.20)');
+NEW('永久凍土',3,1,47,950000,'lakes','ice',['ice','purple','mithril_ore','coal'],['gold','iron_ore'],'溶けることのない凍土。氷・紫魔石とミスリルが豊富。','rgba(30,60,110,.18)');
+NEW('天晶宮',3,6,53,1100000,'open','purple',['gold','purple','ice','mithril_ore'],['red','blue'],'天に届く水晶の宮殿跡。最高位の魔石がそろう。','rgba(90,60,150,.12)');
+NEW('終焉の火口',3,2,60,1300000,'river','red',['red','gold','purple','mithril_ore'],['coal','iron_ore'],'世界の果ての火口。最も危険で、最も豊かな土地。','rgba(120,20,10,.14)');
 const VEIN_TIER = {blue:1,green:1,iron_ore:1,copper_ore:1,coal:1,stone:1,ice:2,red:2,purple:3,mithril_ore:3,gold:3};
 const VEIN_AMT = {blue:700,green:500,iron_ore:900,copper_ore:900,coal:900,stone:900,ice:600,red:600,purple:350,mithril_ore:500,gold:160};
 
@@ -364,5 +427,11 @@ const QUESTS = [
    c:g=>[g.st.made.dim_crystal||0,4],r:{g:80000}},
   {n:'世界生産網',d:'次元転送装置を3つのエリアすべてで稼働させる。',
    h:()=>({s:'各エリアに次元転送装置を1基ずつ置き、電力と送る資源をつないで、同じチャンネルで送受信させる。'}),
-   c:g=>[g.areas.filter(a=>a.ms.some(m=>m.t==='dimgate'&&m.st==='working'||m.gateOk)).length,3],r:{g:500000}}
+   c:g=>[g.areas.filter(a=>a.ms.some(m=>m.t==='dimgate'&&m.st==='working'||m.gateOk)).length,3],r:{g:500000}},
+  {n:'新天地',d:'追加の土地を5か所開拓する。',
+   h:()=>({s:'「地図」の「近郊」「辺境」「極地」から土地を選び、「開拓」を押す。危険度の低い土地から始めよう。'}),
+   c:g=>[Object.keys(g.open).length,5],r:{g:300000,rp:400}},
+  {n:'世界の制覇',d:'追加の土地で、ボスを30か所すべて倒す。',
+   h:()=>({s:'それぞれの土地の祭壇でボスを呼び出して倒す。初めて倒すと開拓費と同じ額がもらえる。',at:'altar'}),
+   c:g=>[Object.keys(g.done).length,AREAS.length-3],r:{g:5000000}}
 ];

@@ -19,22 +19,23 @@ function vnoise(x,y,s){const xi = Math.floor(x), yi = Math.floor(y);let fx = x -
 const fbm = (x,y,s) => vnoise(x,y,s)*.55 + vnoise(x*2.1,y*2.1,s+7)*.3 + vnoise(x*4.3,y*4.3,s+13)*.15;
 
 function genArea(ai, seed){
-  const A = AREAS[ai], r = rng(seed + ai * 7919), s = (seed + ai * 101) | 0;
-  const a = {i:ai, ter:new Uint8Array(NN), obj:new Uint8Array(NN), vt:new Array(NN).fill(null), va:new Float32Array(NN),
+  const A = AREAS[ai], L = LAYOUT[A.lay], r = rng(seed + ai * 7919), s = (seed + ai * 101) | 0;
+  const a = {i:ai, b:A.b, ter:new Uint8Array(NN), obj:new Uint8Array(NN), vt:new Array(NN).fill(null), va:new Float32Array(NN),
     fnd:new Uint8Array(NN), ent:new Array(NN).fill(null), seen:new Uint8Array(NN), ms:[], belts:[], mobs:[], drops:[], shots:[], tele:[], deco:[],
     chests:[], camps:[], altar:null, diff:{obj:{},ter:{},vein:{}}, dirty:true, nets:[], raidT:300, gol:[]};
-  const {ter,obj} = a, liquid = ai === 2 ? T_LAVA : T_WATER;
+  const {ter,obj} = a, liquid = BIOMES[A.b].lava ? T_LAVA : T_WATER;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
     const i = idx(x,y), e = fbm(x/15,y/15,s), k = fbm(x/11,y/11,s+50), d = dist(x,y,BASE.x,BASE.y);
     let t = fbm(x/7,y/7,s+90) > .58 ? T_SOIL : T_GRASS;
-    if (k > .6) t = T_ROCK;
-    if (e < (ai === 2 ? .37 : .33) && d > 13) t = liquid;
+    if (k > (L ? L.rock : .6)) t = T_ROCK;
+    if (e < (L ? L.liq : ai === 2 ? .37 : .33) && d > 13) t = liquid;
+    let rid = 0;if (L && d > 14 && (L.river || L.ridge)){const q = Math.abs(fbm(x/20,y/20,s+200)-.5);if (q < L.river) t = liquid;else if (q < L.ridge){t = T_ROCK;rid = 1;}}
     if (d < 5) t = T_SOIL; else if (d < 9 && t === T_ROCK) t = T_GRASS;
     ter[i] = t;
     if (d > 9 && t !== liquid){
       const f = fbm(x/9,y/9,s+30), h = hash2(x,y,s+3);
-      if (t === T_ROCK){ if (h < .13) obj[i] = O_ROCK; }
-      else if (f > .55 && h < (ai === 2 ? .14 : .3)) obj[i] = O_TREE;
+      if (t === T_ROCK){ if (h < (rid ? .8 : .13)) obj[i] = O_ROCK; }
+      else if (f > (L ? L.tf : .55) && h < (L ? L.th : ai === 2 ? .14 : .3)) obj[i] = O_TREE;
       else if (h < .018) obj[i] = O_ROCK;
     }
     const edge = Math.min(x,y,N-1-x,N-1-y);
@@ -77,6 +78,9 @@ function genArea(ai, seed){
   // 到達できない宝箱・鉱脈には道を通す
   const f = new Uint16Array(NN), goals = [...a.chests,...used.filter(u => u.r === 3)];
   for (const c of goals){flowField(a,[idx(BASE.x,BASE.y+3)],f);if (f[idx(Math.floor(c.x),Math.floor(c.y))] === 65535) path(BASE.x,BASE.y,Math.floor(c.x),Math.floor(c.y));}
+  // 遺跡どうしが重なって閉ざされた場所は、壁に穴をあける(追加マップのみ。最初の3エリアの地形は変えない)
+  if (L) for (const c of goals){flowField(a,[idx(BASE.x,BASE.y+3)],f);if (f[idx(Math.floor(c.x),Math.floor(c.y))] < 65535) continue;
+    let x = c.x, y = c.y;for (let n = 0; n < 90 && f[idx(Math.floor(x),Math.floor(y))] === 65535; n++){for (const [dx,dy] of [[0,0],[1,0],[0,1]]){const i = idx(Math.floor(x)+dx,Math.floor(y)+dy);if (obj[i] !== O_CLIFF) obj[i] = 0;if (ter[i] === liquid) ter[i] = T_SOIL;}const d = dist(x,y,BASE.x,BASE.y) || 1;x += (BASE.x-x)/d*.7;y += (BASE.y-y)/d*.7;}}
   return a;
 }
 // 歩行可否。w=true は設備も障害物とみなす

@@ -3,7 +3,10 @@
 var fx = () => {}, sfx = () => {}, note = () => {}; // 描画側が差し替える
 let G = null;
 let uid = 1;
-const cur = () => G.areas[G.cur];
+// マップは訪れたときに生成する。G.areas には生成済みのマップだけが入る
+function area(i){let a = G.areas.find(q => q.i === i);if (!a){a = genArea(i,G.seed);addCore(a);G.areas.push(a);}return a;}
+let cA = null, cL = null;const cur = () => cA && cA.i === G.cur && cL === G.areas ? cA : (cL = G.areas,cA = area(G.cur));
+const isOpen = i => i < G.unl || !!G.open[i];
 const cnt = t => G.areas.reduce((s,a) => s + a.ms.filter(m => m.t === t).length, 0);
 const beltCnt = () => G.areas.reduce((s,a) => s + a.belts.length, 0);
 
